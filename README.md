@@ -49,7 +49,13 @@ Run the RTK CLI with Python 3 — no dependencies to install:
   python3 src/teamkit.py uninstall
 
 Use `--target-dir DIR` to target a directory other than the current one.
-Use `--force` with `init` to overwrite an existing installation.
+
+Use `--force` with `init` to overwrite RTK target paths when conflicts are
+detected. `--force` overwrites any conflicting file regardless of origin —
+it does not check whether those files were previously installed by RTK.
+Use `--force` only when you intentionally want to replace existing files.
+Without `--force`, `init` is safe-by-default: it aborts if any target file
+already exists.
 
 After `init default` the following files are created in the target repo:
 

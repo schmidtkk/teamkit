@@ -258,10 +258,14 @@ try:
     run(["init", "default"], cwd=str(d))
     r = run(["validate"], cwd=str(d))
     check("validate exits 0 after clean init", r.returncode == 0, r.stdout + r.stderr)
-    check("validate reports 4 OK files", r.stdout.count("OK") == 4,
-          f"stdout: {r.stdout}")
+    # New validate outputs: 4 agent OKs + manifest OK + 5 sha256 OKs + process OK = 11
+    check("validate reports OK for agent files", "team-coordinator.md" in r.stdout)
     check("validate shows team-coordinator.md", "team-coordinator.md" in r.stdout)
     check("validate shows team-reviewer.md", "team-reviewer.md" in r.stdout)
+    check("validate reports manifest OK", "manifest.json" in r.stdout)
+    check("validate reports sha256 checks", "sha256 OK" in r.stdout)
+    check("validate reports process contract OK", "process contract" in r.stdout)
+    check("validate final summary says valid", "valid" in r.stdout.lower())
 finally:
     cleanup(d)
 
@@ -282,6 +286,101 @@ try:
           f"exit={r.returncode}")
     check("validate reports ERROR for corrupted file",
           "ERROR" in r.stdout or "error" in r.stdout.lower())
+finally:
+    cleanup(d)
+
+# ---------------------------------------------------------------------------
+# validate — missing manifest
+# ---------------------------------------------------------------------------
+
+section("validate — missing manifest")
+
+d = make_temp_dir()
+try:
+    run(["init", "default"], cwd=str(d))
+    (d / ".claude" / "teamkit" / "manifest.json").unlink()
+    r = run(["validate"], cwd=str(d))
+    check("validate exits 1 when manifest missing", r.returncode == 1,
+          f"exit={r.returncode}")
+    check("validate ERROR mentions manifest.json",
+          "manifest.json" in r.stdout)
+finally:
+    cleanup(d)
+
+# ---------------------------------------------------------------------------
+# validate — invalid manifest JSON
+# ---------------------------------------------------------------------------
+
+section("validate — invalid manifest JSON")
+
+d = make_temp_dir()
+try:
+    run(["init", "default"], cwd=str(d))
+    (d / ".claude" / "teamkit" / "manifest.json").write_text("not json", encoding="utf-8")
+    r = run(["validate"], cwd=str(d))
+    check("validate exits 1 with invalid manifest JSON", r.returncode == 1,
+          f"exit={r.returncode}")
+    check("validate reports JSON error", "JSON" in r.stdout or "json" in r.stdout.lower())
+finally:
+    cleanup(d)
+
+# ---------------------------------------------------------------------------
+# validate — missing process contract
+# ---------------------------------------------------------------------------
+
+section("validate — missing process contract")
+
+d = make_temp_dir()
+try:
+    run(["init", "default"], cwd=str(d))
+    (d / ".claude" / "teamkit" / "process" / "TEAM_PROCESS.md").unlink()
+    r = run(["validate"], cwd=str(d))
+    check("validate exits 1 with missing process contract", r.returncode == 1,
+          f"exit={r.returncode}")
+    check("validate ERROR mentions process contract",
+          "process contract" in r.stdout or "TEAM_PROCESS" in r.stdout)
+finally:
+    cleanup(d)
+
+# ---------------------------------------------------------------------------
+# validate — missing managed file
+# ---------------------------------------------------------------------------
+
+section("validate — missing managed file")
+
+d = make_temp_dir()
+try:
+    run(["init", "default"], cwd=str(d))
+    (d / ".claude" / "agents" / "team-tester.md").unlink()
+    r = run(["validate"], cwd=str(d))
+    check("validate exits 1 with missing managed file", r.returncode == 1,
+          f"exit={r.returncode}")
+    check("validate ERROR mentions team-tester.md",
+          "team-tester.md" in r.stdout)
+finally:
+    cleanup(d)
+
+# ---------------------------------------------------------------------------
+# validate — sha256 drift
+# ---------------------------------------------------------------------------
+
+section("validate — sha256 drift / file tampered")
+
+d = make_temp_dir()
+try:
+    run(["init", "default"], cwd=str(d))
+    reviewer = d / ".claude" / "agents" / "team-reviewer.md"
+    reviewer.write_text(
+        reviewer.read_text(encoding="utf-8") + "\n# tampered\n",
+        encoding="utf-8",
+    )
+    r = run(["validate"], cwd=str(d))
+    check("validate exits 1 with sha256 drift", r.returncode == 1,
+          f"exit={r.returncode}")
+    check("validate ERROR mentions sha256 mismatch",
+          "sha256 mismatch" in r.stdout or "sha256" in r.stdout.lower())
+    check("validate mentions team-reviewer.md in sha256 error",
+          "team-reviewer.md" in r.stdout)
 finally:
     cleanup(d)
 

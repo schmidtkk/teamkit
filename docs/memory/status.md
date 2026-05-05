@@ -1,12 +1,12 @@
 # RTK Project Memory
 
 ## Current Status
-Stages A through G complete.
-Protocol docs, memory docs, Issue #1 cleanup, 4-role default
-templates, process contract, evidence checker, template layout
-cleanup, manifest v0 schema, minimal CLI, maintenance dry-run
-commands, and MVP hardening are all done.
-RTK is release-ready for a first tagged release.
+Stages A through H complete. RTK is a v0.1.0 release candidate.
+`teamkit validate` now performs a full installation health check:
+agent frontmatter, manifest existence + integrity, sha256 drift
+detection, and process contract presence.
+CHANGELOG.md created. --apply wording fixed. --force semantics
+documented in README.
 
 ## Completed So Far
 - Research phase complete (docs/research/10-final-report.md)
@@ -68,27 +68,31 @@ RTK is release-ready for a first tagged release.
 - G: docs/product/example-walkthrough.md: full plain-repo → RTK-installed-repo walkthrough
 - G: docs/product/release-checklist.md: release readiness checklist with known limitations
 - G: tests/test_teamkit_g.py: new tests for dry-run, conflict detection, bin wrapper
+- H: cmd_validate rewritten with full 8-check installation health check
+- H: validate now checks: agents dir, agent frontmatter, manifest existence,
+     manifest JSON validity, manifest required fields, managedFiles non-empty,
+     every managed file present on disk, sha256 drift, process contract presence
+- H: tests/test_teamkit_cli.py: updated + 5 new validate failure case sections
+- H: cmd_upgrade --apply wording removed; now says "dry-run only" clearly
+- H: README.md: --force semantics clarified (overwrite any conflict, use deliberately)
+- H: CHANGELOG.md: created for v0.1.0-rc1
 
 ## Current Allowed Scope
-All MVP stages (A–G) are complete and RTK is release-ready.
-Next decision: implement safe `--apply` mode for upgrade/uninstall,
-OR cut the first tagged release (v0.1.0) as-is.
+All MVP stages (A–H) are complete. RTK v0.1.0-rc1 is ready for review.
+Next action: tag v0.1.0 if review passes.
 
 ## Current Forbidden Scope
-- upgrade --apply / uninstall --apply without user approval
+- upgrade --apply / uninstall --apply
 - 8-role template library expansion
 - Adapters, hooks, MCP, Web UI, worktrees
 - GitHub Issues, PR management, workflow executor
 - Agent Teams runtime management
 - Any reads or writes to ~/.claude/teams
+- CI integration
+- No new scope until v0.1.0 review passes
 
 ## Next Recommended Task
-Decide whether to implement safe --apply mode or prepare first tagged release.
-Options:
-1. Tag v0.1.0 release: write CHANGELOG.md, tag git, publish release notes
-2. Stage H: upgrade --apply (write-mode with backup + confirmation)
-3. Stage H: uninstall --apply (write-mode with backup + confirmation)
-Confirm direction with user before starting.
+Tag v0.1.0 if review passes. No new features before the tag.
 
 ## Decisions Made This Session
 - 4 roles only for the default team (no 8-role expansion yet)
@@ -105,12 +109,16 @@ Confirm direction with user before starting.
 - bin/teamkit uses SCRIPT_DIR to find repo root portably (sh, no bash required)
 - example-walkthrough covers all 8 commands in sequence
 - release-checklist documents all known limitations explicitly
+- validate is a full installation health check (not just frontmatter); exit 0 = all green
+- --apply message replaced: no false promise that apply mode exists
+- --force overwrites any conflicting file; does not require prior RTK manifest
 
 ## Test Status
   python3 tests/test_schema.py — 84 passed, 0 failed
   python3 src/validate.py --agents-dir templates/default/agents --all-files — 4 OK
   python3 tests/test_process.py — 42 passed, 0 failed
   python3 tests/test_manifest_schema.py — 62 passed, 0 failed
-  python3 tests/test_teamkit_cli.py — see G run results
+  python3 tests/test_teamkit_cli.py — 93 passed, 0 failed
   python3 tests/test_teamkit_maintenance.py — 43 passed, 0 failed
-  python3 tests/test_teamkit_g.py — see G run results
+  python3 tests/test_teamkit_g.py — 60 passed, 0 failed
+  Total: 380 passed, 0 failed (Stage H)

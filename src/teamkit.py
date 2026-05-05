@@ -236,9 +236,39 @@ def cmd_init(args: argparse.Namespace) -> int:
 # ---------------------------------------------------------------------------
 
 def cmd_validate(args: argparse.Namespace) -> int:
+    """
+    Validate the RTK installation in the target directory.
+
+    Checks:
+      1. .claude/agents/ directory exists
+      2. agent team-*.md files validate against the RTK agent schema
+      3. .claude/teamkit/manifest.json exists and is valid JSON
+      4. manifest has required top-level fields
+      5. manifest managedFiles is non-empty
+      6. every managed file exists on disk
+      7. every managed file sha256 matches installed content
+      8. .claude/teamkit/process/TEAM_PROCESS.md exists
+
+    Never reads or writes ~/.claude/teams.
+    """
     target = Path(args.target_dir).resolve()
     agents_dir = target / ".claude" / "agents"
+    manifest_path = target / ".claude" / "teamkit" / "manifest.json"
+    process_contract = target / ".claude" / "teamkit" / "process" / "TEAM_PROCESS.md"
 
+    any_error = False
+
+    def _err(msg: str) -> None:
+        nonlocal any_error
+        any_error = True
+        print(f"  ERROR  {msg}")
+
+    def _ok(msg: str) -> None:
+        print(f"  OK     {msg}")
+
+    # ------------------------------------------------------------------
+    # Check 1: .claude/agents/ exists
+    # ------------------------------------------------------------------
     if not agents_dir.is_dir():
         print(
             f"ERROR  No .claude/agents/ directory found at {target}.\n"
@@ -247,44 +277,117 @@ def cmd_validate(args: argparse.Namespace) -> int:
         )
         return 1
 
+    # ------------------------------------------------------------------
+    # Check 2: agent frontmatter validation
+    # ------------------------------------------------------------------
     if not _AGENT_SCHEMA.exists():
-        print(f"ERROR  Schema file not found: {_AGENT_SCHEMA}", file=sys.stderr)
+        print(f"ERROR  RTK agent schema not found: {_AGENT_SCHEMA}", file=sys.stderr)
         return 2
 
     try:
         schema = json.loads(_AGENT_SCHEMA.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
-        print(f"ERROR  Schema file is not valid JSON: {exc}", file=sys.stderr)
+        print(f"ERROR  RTK agent schema is not valid JSON: {exc}", file=sys.stderr)
         return 2
 
     validate_mod = _load_validate_module()
 
-    files = sorted(agents_dir.glob("team-*.md"))
-    if not files:
-        print(f"INFO   No team-*.md files found in {agents_dir}")
-        return 0
-
-    any_error = False
-    for f in files:
-        r = validate_mod.validate_file(f, schema)
-        if r.ok and not r.warnings:
-            print(f"  OK     {f.relative_to(target)}")
-        elif r.ok and r.warnings:
-            print(f"  WARN   {f.relative_to(target)}")
-            for w in r.warnings:
-                print(f"           {w}")
-        else:
-            any_error = True
-            print(f"  ERROR  {f.relative_to(target)}")
-            for e in r.errors:
-                print(f"           {e}")
-            for w in r.warnings:
-                print(f"           WARN: {w}")
-
-    if not any_error:
-        print(f"\n{len(files)} file(s) valid.")
+    agent_files = sorted(agents_dir.glob("team-*.md"))
+    if not agent_files:
+        _err(f"No team-*.md files found in .claude/agents/")
     else:
-        print(f"\nValidation failed. Fix errors and re-run.", file=sys.stderr)
+        for f in agent_files:
+            r = validate_mod.validate_file(f, schema)
+            if r.ok and not r.warnings:
+                _ok(f.relative_to(target))
+            elif r.ok and r.warnings:
+                print(f"  WARN   {f.relative_to(target)}")
+                for w in r.warnings:
+                    print(f"           {w}")
+            else:
+                any_error = True
+                print(f"  ERROR  {f.relative_to(target)}")
+                for e in r.errors:
+                    print(f"           {e}")
+                for w in r.warnings:
+                    print(f"           WARN: {w}")
+
+    # ------------------------------------------------------------------
+    # Check 3: manifest exists
+    # ------------------------------------------------------------------
+    if not manifest_path.exists():
+        _err(f"manifest.json not found: {manifest_path.relative_to(target)}")
+        # Cannot perform manifest-dependent checks — report what we have
+        print()
+        if any_error:
+            print("Validation failed. Fix errors and re-run.", file=sys.stderr)
+        return 1
+
+    # ------------------------------------------------------------------
+    # Check 4: manifest is valid JSON with required fields
+    # ------------------------------------------------------------------
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        _err(f"manifest.json is not valid JSON: {exc}")
+        print()
+        print("Validation failed. Fix errors and re-run.", file=sys.stderr)
+        return 1
+
+    _MANIFEST_REQUIRED = ("schemaVersion", "rtkVersion", "template", "installedAt", "managedFiles")
+    for field in _MANIFEST_REQUIRED:
+        if field not in manifest:
+            _err(f"manifest.json missing required field: {field}")
+
+    # ------------------------------------------------------------------
+    # Check 5: managedFiles is non-empty
+    # ------------------------------------------------------------------
+    managed = manifest.get("managedFiles", [])
+    if not managed:
+        _err("manifest.json managedFiles is empty")
+    else:
+        _ok(f"manifest.json ({len(managed)} managed file(s))")
+
+    # ------------------------------------------------------------------
+    # Check 6 + 7: every managed file exists and sha256 matches
+    # ------------------------------------------------------------------
+    for entry in managed:
+        rel = entry.get("path", "")
+        if not rel:
+            _err("manifest.json has a managedFile entry with no 'path' field")
+            continue
+        installed = target / rel
+        if not installed.exists():
+            _err(f"managed file missing: {rel}")
+            continue
+        recorded_sha = entry.get("sha256", "")
+        actual_sha = _sha256(installed)
+        if actual_sha != recorded_sha:
+            _err(
+                f"sha256 mismatch: {rel}\n"
+                f"             recorded: {recorded_sha}\n"
+                f"             actual:   {actual_sha}"
+            )
+        else:
+            _ok(f"sha256 OK: {rel}")
+
+    # ------------------------------------------------------------------
+    # Check 8: process contract exists
+    # ------------------------------------------------------------------
+    if not process_contract.exists():
+        _err(f"process contract missing: {process_contract.relative_to(target)}")
+    else:
+        _ok(f"process contract: {process_contract.relative_to(target)}")
+
+    # ------------------------------------------------------------------
+    # Summary
+    # ------------------------------------------------------------------
+    print()
+    if not any_error:
+        agent_count = len(agent_files)
+        print(f"RTK installation valid: {agent_count} agent(s), manifest OK, process contract OK.")
+    else:
+        print("Validation failed. Fix errors and re-run.", file=sys.stderr)
 
     return 1 if any_error else 0
 
@@ -565,8 +668,7 @@ def cmd_upgrade(args: argparse.Namespace) -> int:
             print(f"  SKIP  {note}")
 
     print(f"\n[dry-run] {len(upgradable)} file(s) would be upgraded.")
-    print("Re-run with --apply to perform the upgrade." if not args.dry_run else
-          "This was a dry-run. No files were modified.")
+    print("Write-mode upgrade is not implemented in v0.1.0. This command is dry-run only.")
     return 0
 
 
