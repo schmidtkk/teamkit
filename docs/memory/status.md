@@ -1,12 +1,12 @@
 # RTK Project Memory
 
 ## Current Status
-Stages A through F complete.
+Stages A through G complete.
 Protocol docs, memory docs, Issue #1 cleanup, 4-role default
-templates, process contract, evidence checker, template package
-layout cleanup, manifest v0 schema, minimal CLI, and maintenance
-dry-run commands (diff/upgrade/uninstall) are all done.
-Full MVP user loop working: init → validate → spawn-prompt → diff → upgrade → uninstall.
+templates, process contract, evidence checker, template layout
+cleanup, manifest v0 schema, minimal CLI, maintenance dry-run
+commands, and MVP hardening are all done.
+RTK is release-ready for a first tagged release.
 
 ## Completed So Far
 - Research phase complete (docs/research/10-final-report.md)
@@ -62,15 +62,20 @@ Full MVP user loop working: init → validate → spawn-prompt → diff → upgr
 - F: README.md updated with diff/upgrade/uninstall usage
 - F: roadmap.md Stage F marked Done
 - python3 tests/test_teamkit_maintenance.py: 43 passed, 0 failed
+- G: init --dry-run: previews install plan without writing; lists conflicts and exits 1
+- G: init conflict detection: ALL target files checked before any are copied
+- G: bin/teamkit: thin sh wrapper that calls python3 src/teamkit.py from repo root
+- G: docs/product/example-walkthrough.md: full plain-repo → RTK-installed-repo walkthrough
+- G: docs/product/release-checklist.md: release readiness checklist with known limitations
+- G: tests/test_teamkit_g.py: new tests for dry-run, conflict detection, bin wrapper
 
 ## Current Allowed Scope
-Stages A through F are complete. The RTK MVP onboarding loop is fully implemented.
-Any further work requires defining a Stage G (e.g. --apply mode for upgrade/uninstall,
-8-role template expansion, or CI integration). No new scope should be added without
-confirming with the product manager.
+All MVP stages (A–G) are complete and RTK is release-ready.
+Next decision: implement safe `--apply` mode for upgrade/uninstall,
+OR cut the first tagged release (v0.1.0) as-is.
 
 ## Current Forbidden Scope
-- upgrade --apply / uninstall --apply (write-mode, not yet planned)
+- upgrade --apply / uninstall --apply without user approval
 - 8-role template library expansion
 - Adapters, hooks, MCP, Web UI, worktrees
 - GitHub Issues, PR management, workflow executor
@@ -78,11 +83,11 @@ confirming with the product manager.
 - Any reads or writes to ~/.claude/teams
 
 ## Next Recommended Task
-All MVP stages complete. Possible Stage G options:
-1. upgrade --apply and uninstall --apply (destructive write-mode)
-2. 8-role template library
-3. CI/CD integration guide
-4. Packaging as a standalone script or pip install
+Decide whether to implement safe --apply mode or prepare first tagged release.
+Options:
+1. Tag v0.1.0 release: write CHANGELOG.md, tag git, publish release notes
+2. Stage H: upgrade --apply (write-mode with backup + confirmation)
+3. Stage H: uninstall --apply (write-mode with backup + confirmation)
 Confirm direction with user before starting.
 
 ## Decisions Made This Session
@@ -95,16 +100,17 @@ Confirm direction with user before starting.
 - Manifest tracks only installed files, not evidence artifacts or runtime state
 - sha256 required and pattern-validated in manifest schema
 - managedFiles must not be empty in a valid manifest
-- diff compares sha256 of installed file against manifest record (local edits) AND against template source (upgradable)
-- upgrade/uninstall are always dry-run in Stage F; --apply not implemented
-- upgrade still lists locally-modified files as upgradable but also puts a SKIP warning
-- uninstall lists dirs to PRUNE only if they would be empty after removal
-- stage order is final: A→B→C→C.5→C.6→D→E→F; no new stages without user approval
+- dry-run exits 0 on clean target, exits 1 when conflicts exist
+- conflict detection checks ALL target files (not just manifest) before any write
+- bin/teamkit uses SCRIPT_DIR to find repo root portably (sh, no bash required)
+- example-walkthrough covers all 8 commands in sequence
+- release-checklist documents all known limitations explicitly
 
 ## Test Status
   python3 tests/test_schema.py — 84 passed, 0 failed
   python3 src/validate.py --agents-dir templates/default/agents --all-files — 4 OK
   python3 tests/test_process.py — 42 passed, 0 failed
   python3 tests/test_manifest_schema.py — 62 passed, 0 failed
-  python3 tests/test_teamkit_cli.py — 78 passed, 0 failed
+  python3 tests/test_teamkit_cli.py — see G run results
   python3 tests/test_teamkit_maintenance.py — 43 passed, 0 failed
+  python3 tests/test_teamkit_g.py — see G run results

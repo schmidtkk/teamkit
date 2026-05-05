@@ -1,0 +1,20 @@
+#!/bin/sh
+# bin/teamkit — Repo Team Kit CLI wrapper
+#
+# Calls python3 src/teamkit.py from the repo root.
+# Works when invoked from the repo root directory.
+#
+# Usage:
+#   bin/teamkit init default [--dry-run] [--force]
+#   bin/teamkit validate
+#   bin/teamkit spawn-prompt
+#   bin/teamkit diff
+#   bin/teamkit upgrade
+#   bin/teamkit uninstall
+#
+# Never reads or writes ~/.claude/teams.
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+exec python3 "$REPO_ROOT/src/teamkit.py" "$@"

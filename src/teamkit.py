@@ -97,9 +97,30 @@ def _load_validate_module():
 # Command: init default
 # ---------------------------------------------------------------------------
 
+def _init_plan(target: Path) -> "list[tuple[Path, Path, str, str]]":
+    """
+    Build the list of (src, dest, kind, rel_dest) tuples that `init` would install.
+    Does not touch the filesystem.
+    """
+    agents_dest = target / ".claude" / "agents"
+    process_dest = target / ".claude" / "teamkit" / "process"
+    plan: list[tuple[Path, Path, str, str]] = []
+
+    for src in sorted(_DEFAULT_TEMPLATE_AGENTS.glob("team-*.md")):
+        dest = agents_dest / src.name
+        plan.append((src, dest, "agent-template", str(dest.relative_to(target))))
+
+    for src in sorted(_DEFAULT_TEMPLATE_PROCESS.glob("*.md")):
+        dest = process_dest / src.name
+        plan.append((src, dest, "process-contract", str(dest.relative_to(target))))
+
+    return plan
+
+
 def cmd_init(args: argparse.Namespace) -> int:
     target = Path(args.target_dir).resolve()
     template_name = args.template  # currently only "default" is supported
+    dry_run: bool = getattr(args, "dry_run", False)
 
     if template_name != "default":
         print(f"ERROR  Unknown template '{template_name}'. Only 'default' is supported.", file=sys.stderr)
@@ -112,57 +133,83 @@ def cmd_init(args: argparse.Namespace) -> int:
         print(f"ERROR  Template process dir not found: {_DEFAULT_TEMPLATE_PROCESS}", file=sys.stderr)
         return 2
 
-    agents_dest = target / ".claude" / "agents"
-    process_dest = target / ".claude" / "teamkit" / "process"
     manifest_path = target / ".claude" / "teamkit" / "manifest.json"
 
-    # Check for existing manifest — do not overwrite without --force
-    if manifest_path.exists() and not args.force:
+    # Build installation plan
+    plan = _init_plan(target)
+    if not plan:
+        print(f"ERROR  No files found in template '{template_name}'.", file=sys.stderr)
+        return 2
+
+    # -----------------------------------------------------------------
+    # Conflict detection: check every target file AND the manifest
+    # -----------------------------------------------------------------
+    conflicts: list[str] = []
+    for _src, dest, _kind, rel in plan:
+        if dest.exists():
+            conflicts.append(str(rel))
+    if manifest_path.exists():
+        conflicts.append(str(manifest_path.relative_to(target)))
+
+    if conflicts and not args.force:
+        if dry_run:
+            # In dry-run mode show conflicts but still exit 1
+            print("[dry-run] The following target files already exist (init would be blocked):")
+            for c in conflicts:
+                print(f"  CONFLICT  {c}")
+            print(
+                "\n[dry-run] Run with --force to overwrite, or remove these files first.\n"
+                "This is a dry-run. No files were modified."
+            )
+            return 1
+        print("ERROR  The following target files already exist:", file=sys.stderr)
+        for c in conflicts:
+            print(f"  {c}", file=sys.stderr)
         print(
-            f"ERROR  RTK is already initialized at {target}.\n"
-            f"       Use --force to overwrite.",
+            "       Use --force to overwrite, or remove these files first.",
             file=sys.stderr,
         )
         return 1
 
+    # -----------------------------------------------------------------
+    # Dry-run mode: show plan and exit without writing
+    # -----------------------------------------------------------------
+    if dry_run:
+        print("[dry-run] Files that would be installed:")
+        for _src, dest, _kind, rel in plan:
+            status = "OVERWRITE" if dest.exists() else "CREATE"
+            print(f"  {status}  {rel}")
+        manifest_status = "OVERWRITE" if manifest_path.exists() else "CREATE"
+        print(f"  {manifest_status}  {manifest_path.relative_to(target)}")
+        print(f"\n[dry-run] {len(plan)} file(s) would be installed + 1 manifest.")
+        print("This is a dry-run. No files were modified.")
+        return 0
+
+    # -----------------------------------------------------------------
+    # Real install
+    # -----------------------------------------------------------------
+    if args.force and conflicts:
+        print("WARNING  --force: overwriting existing files.")
+
+    agents_dest = target / ".claude" / "agents"
+    process_dest = target / ".claude" / "teamkit" / "process"
     agents_dest.mkdir(parents=True, exist_ok=True)
     process_dest.mkdir(parents=True, exist_ok=True)
 
     managed_files: list[dict] = []
     installed_at = _now_iso()
 
-    # Copy agent templates
-    agent_sources = sorted(_DEFAULT_TEMPLATE_AGENTS.glob("team-*.md"))
-    if not agent_sources:
-        print(f"ERROR  No team-*.md files found in {_DEFAULT_TEMPLATE_AGENTS}", file=sys.stderr)
-        return 2
-
-    for src in agent_sources:
-        dest = agents_dest / src.name
+    for src, dest, kind, rel in plan:
         shutil.copy2(src, dest)
         managed_files.append({
-            "path": str(dest.relative_to(target)),
-            "kind": "agent-template",
+            "path": rel,
+            "kind": kind,
             "sourceTemplate": str(src.relative_to(_REPO_ROOT)),
             "templateVersion": TEMPLATE_VERSION,
             "sha256": _sha256(dest),
             "installedAt": installed_at,
         })
-        print(f"  installed  {dest.relative_to(target)}")
-
-    # Copy process files
-    for src in sorted(_DEFAULT_TEMPLATE_PROCESS.glob("*.md")):
-        dest = process_dest / src.name
-        shutil.copy2(src, dest)
-        managed_files.append({
-            "path": str(dest.relative_to(target)),
-            "kind": "process-contract",
-            "sourceTemplate": str(src.relative_to(_REPO_ROOT)),
-            "templateVersion": TEMPLATE_VERSION,
-            "sha256": _sha256(dest),
-            "installedAt": installed_at,
-        })
-        print(f"  installed  {dest.relative_to(target)}")
+        print(f"  installed  {rel}")
 
     # Write manifest
     manifest = {
@@ -621,6 +668,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--force",
         action="store_true",
         help="Overwrite an existing installation.",
+    )
+    p_init.add_argument(
+        "--dry-run",
+        action="store_true",
+        dest="dry_run",
+        help="Preview what would be installed without writing any files.",
     )
 
     # validate
