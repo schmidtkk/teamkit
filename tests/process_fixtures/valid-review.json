@@ -1,0 +1,17 @@
+{
+  "runId": "run-001",
+  "stage": "review",
+  "ownerRole": "team-reviewer",
+  "status": "pass",
+  "summary": "Reviewed tests/test_schema.py. Changes are scoped, follow existing test style, and cover all required permissionMode values. No security concerns. No out-of-scope modifications.",
+  "evidence": {
+    "filesRead": ["tests/test_schema.py", "src/schema/agent-frontmatter.json"],
+    "decisions": [
+      "All 6 permissionMode values now have enum coverage",
+      "All 5 non-bypass values have inline pass tests",
+      "No unrelated changes detected"
+    ]
+  },
+  "nextRequiredStage": "test",
+  "timestamp": "2026-05-05T11:00:00"
+}

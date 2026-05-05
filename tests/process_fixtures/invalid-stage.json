@@ -1,0 +1,8 @@
+{
+  "runId": "run-bad-stage",
+  "stage": "deploy",
+  "ownerRole": "team-coordinator",
+  "status": "pass",
+  "summary": "Deploying the code.",
+  "evidence": {}
+}

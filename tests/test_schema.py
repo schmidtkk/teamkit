@@ -160,7 +160,7 @@ if SCHEMA_PATH.exists():
     # permissionMode enum
     pm_schema = schema.get("properties", {}).get("permissionMode", {})
     pm_enum = pm_schema.get("enum", [])
-    for pm in ("default", "acceptEdits", "bypassPermissions"):
+    for pm in ("default", "acceptEdits", "bypassPermissions", "plan", "auto", "dontAsk"):
         check(f'permissionMode enum contains "{pm}"', pm in pm_enum)
 
     # additionalProperties: false (guards against unknown fields)
@@ -441,6 +441,15 @@ if schema:
     check("bypassPermissions triggers a warning",
           any("bypassPermissions" in w for w in r.warnings))
     tmp.unlink(missing_ok=True); tmp.parent.rmdir()
+
+    # permissionMode safe values: all must pass without warnings
+    for pm_val in ("default", "plan", "acceptEdits", "auto", "dontAsk"):
+        tmp = _write_temp_agent(
+            f"name: team-test-pm\ndescription: Test\ntools:\n  - Read\npermissionMode: {pm_val}"
+        )
+        r = validate_file(tmp, schema)
+        check(f'permissionMode "{pm_val}" passes validation', r.ok, "; ".join(r.errors))
+        tmp.unlink(missing_ok=True); tmp.parent.rmdir()
 
     # name/filename mismatch
     tmp_dir = Path(tempfile.mkdtemp())

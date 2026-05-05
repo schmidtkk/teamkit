@@ -29,13 +29,15 @@ Create these issues at: `https://github.com/<owner>/repo-team-kit/issues/new`
 Before writing role templates, document the exact frontmatter schema that Claude Code recognizes for `.claude/agents/*.md` files. This must be derived from official docs, not assumptions.
 
 **Acceptance Criteria**:
-- [ ] All frontmatter fields listed: `name`, `description`, `tools`, `disallowedTools`, `model`, `permissionMode`, `maxTurns`, `skills`, `mcpServers`, `hooks`, `memory`, `background`, `effort`, `isolation`, `color`, `initialPrompt`
+- [ ] RTK 8-field narrow schema documented — Required: `name`, `description`, `tools`
+- [ ] Optional fields documented: `disallowedTools`, `model`, `permissionMode`, `role`, `templateVersion`
+- [ ] The following runtime-heavy fields are explicitly excluded: `maxTurns`, `skills`, `mcpServers`, `hooks`, `memory`, `background`, `effort`, `isolation`, `color`, `initialPrompt`
 - [ ] For each field: type, valid values, default, and whether required or optional
 - [ ] Valid `tools` values listed (exact tool names as Claude Code recognizes them)
 - [ ] Valid `model` values listed (model IDs that Claude Code accepts)
-- [ ] Valid `permissionMode` values listed
-- [ ] Valid `effort` values listed
+- [ ] Valid `permissionMode` values listed: `default`, `plan`, `acceptEdits`, `auto`, `dontAsk`, `bypassPermissions`
 - [ ] Schema saved as `src/schema/agent-frontmatter.json` (JSON Schema format)
+- [ ] `additionalProperties: false` — any field not in the 8-field list is a validation error
 
 **Notes**:
 - Source: `01-official-claude-primitives.md` (already researched)
@@ -59,8 +61,8 @@ Write the `team-orchestrator.md` role template — the central coordinator for a
 - [ ] Role purpose: coordinates team, breaks work into subtasks, routes to specialist agents
 - [ ] Tools: `Agent`, `Read`, `Write`, `Bash`
 - [ ] System prompt includes: primary purpose, what it does, what it does NOT do, coordination protocol
-- [ ] Effort: `high` (orchestrator does complex reasoning)
 - [ ] Model: `claude-opus-4-5` (highest reasoning for coordination)
+- [ ] Frontmatter must not include excluded fields (`effort`, `maxTurns`, `color`, etc.)
 - [ ] `teamkit validate` passes on this file
 
 ---
@@ -82,7 +84,7 @@ Write the `team-implementer.md` role template — focused on implementing featur
 - [ ] Tools: `Read`, `Write`, `Edit`, `Bash`
 - [ ] `disallowedTools`: `Agent` (no spawning subagents), `WebSearch` (implementation only)
 - [ ] System prompt: what to implement, what NOT to decide, when to ask for clarification
-- [ ] Effort: `medium`
+- [ ] Frontmatter must not include excluded fields (`effort`, `maxTurns`, `color`, etc.)
 - [ ] `teamkit validate` passes
 
 ---
@@ -104,7 +106,7 @@ Write the `team-reviewer.md` role template — code review specialist.
 - [ ] Tools: `Read`, `Bash`, `WebSearch`
 - [ ] `disallowedTools`: `Write`, `Edit` (reviewer must not modify code)
 - [ ] System prompt: 4 review dimensions (quality, correctness, security, maintainability), output format (PASS/WARN/FAIL with reasons)
-- [ ] Effort: `high`
+- [ ] Frontmatter must not include excluded fields (`effort`, `maxTurns`, `color`, etc.)
 - [ ] `teamkit validate` passes
 
 ---
@@ -123,7 +125,7 @@ Write the remaining 5 role templates to complete the MVP role set.
 - [ ] File at `templates/team-<role>.md`
 - [ ] Valid frontmatter (passes schema from #1)
 - [ ] Role-appropriate `disallowedTools` (e.g., `team-security-auditor` should disallow `Write` to prevent inadvertent file modification)
-- [ ] Effort field appropriate to the role
+- [ ] Frontmatter must not include excluded fields (`effort`, `maxTurns`, `color`, etc.)
 - [ ] `teamkit validate` passes
 
 **Roles**:

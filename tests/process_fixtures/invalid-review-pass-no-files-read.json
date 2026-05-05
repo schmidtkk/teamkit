@@ -1,0 +1,10 @@
+{
+  "runId": "run-bad-review",
+  "stage": "review",
+  "ownerRole": "team-reviewer",
+  "status": "pass",
+  "summary": "Looks good based on the implementer's summary.",
+  "evidence": {
+    "decisions": ["Implementer said it was fine"]
+  }
+}

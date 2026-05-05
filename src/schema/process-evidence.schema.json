@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rtk:process-evidence/v1",
+  "title": "RTK Process Evidence",
+  "description": "Schema for a repo-local process evidence artifact produced by an RTK agent team member. Evidence files are stored at .claude/teamkit/evidence/<runId>-<stage>.json and validated by src/validate_process.py.",
+  "type": "object",
+  "required": ["runId", "stage", "ownerRole", "status", "summary", "evidence"],
+  "additionalProperties": false,
+  "properties": {
+    "runId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Unique identifier for this work run. Used to group related evidence artifacts across stages."
+    },
+    "stage": {
+      "type": "string",
+      "enum": ["scope", "plan", "implement", "self-check", "review", "test", "release-summary"],
+      "description": "Process stage this evidence artifact covers."
+    },
+    "ownerRole": {
+      "type": "string",
+      "enum": ["team-coordinator", "team-implementer", "team-reviewer", "team-tester"],
+      "description": "Role that produced this evidence artifact."
+    },
+    "status": {
+      "type": "string",
+      "enum": ["pass", "warn", "fail", "blocked"],
+      "description": "Outcome of this stage."
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Human-readable summary of what was done or decided in this stage."
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Structured evidence supporting the status claim.",
+      "properties": {
+        "filesRead": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "List of file paths that were read during this stage."
+        },
+        "filesChanged": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "List of file paths that were created or modified during this stage."
+        },
+        "commandsRun": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "List of shell commands that were executed during this stage."
+        },
+        "testsRun": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "List of test cases or test commands that were run during this stage."
+        },
+        "risks": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Risks identified or open concerns noted during this stage."
+        },
+        "decisions": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Decisions made during this stage that affect the work."
+        }
+      }
+    },
+    "nextRequiredStage": {
+      "type": "string",
+      "enum": ["scope", "plan", "implement", "self-check", "review", "test", "release-summary"],
+      "description": "Optional. The next stage that must follow this one before work is considered complete."
+    },
+    "timestamp": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}",
+      "description": "Optional ISO-8601 timestamp when this evidence artifact was produced."
+    }
+  }
+}

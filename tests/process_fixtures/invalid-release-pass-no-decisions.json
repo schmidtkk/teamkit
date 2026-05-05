@@ -1,0 +1,13 @@
+{
+  "runId": "run-bad-release",
+  "stage": "release-summary",
+  "ownerRole": "team-coordinator",
+  "status": "pass",
+  "summary": "Work is done.",
+  "evidence": {
+    "decisions": [
+      "Tests passed",
+      "Review done"
+    ]
+  }
+}

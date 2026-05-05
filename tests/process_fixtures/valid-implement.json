@@ -1,0 +1,15 @@
+{
+  "runId": "run-001",
+  "stage": "implement",
+  "ownerRole": "team-implementer",
+  "status": "pass",
+  "summary": "Added permissionMode inline tests for default, plan, acceptEdits, auto, dontAsk. Also added plan/auto/dontAsk to enum integrity check.",
+  "evidence": {
+    "filesRead": ["tests/test_schema.py", "src/schema/agent-frontmatter.json"],
+    "filesChanged": ["tests/test_schema.py"],
+    "commandsRun": ["python3 tests/test_schema.py"],
+    "risks": []
+  },
+  "nextRequiredStage": "review",
+  "timestamp": "2026-05-05T10:30:00"
+}

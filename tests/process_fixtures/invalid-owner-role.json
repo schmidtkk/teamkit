@@ -1,0 +1,10 @@
+{
+  "runId": "run-bad-role",
+  "stage": "review",
+  "ownerRole": "team-architect",
+  "status": "pass",
+  "summary": "Reviewed the code.",
+  "evidence": {
+    "filesRead": ["src/validate.py"]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "runId": "run-bad-impl",
+  "stage": "implement",
+  "ownerRole": "team-implementer",
+  "status": "pass",
+  "summary": "Made the change. Should be fine.",
+  "evidence": {
+    "commandsRun": ["python3 tests/test_schema.py"]
+  }
+}

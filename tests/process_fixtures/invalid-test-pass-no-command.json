@@ -1,0 +1,10 @@
+{
+  "runId": "run-bad-test",
+  "stage": "test",
+  "ownerRole": "team-tester",
+  "status": "pass",
+  "summary": "All tests should be passing.",
+  "evidence": {
+    "decisions": ["It should be fine"]
+  }
+}

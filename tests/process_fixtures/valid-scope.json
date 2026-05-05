@@ -1,0 +1,17 @@
+{
+  "runId": "run-001",
+  "stage": "scope",
+  "ownerRole": "team-coordinator",
+  "status": "pass",
+  "summary": "Scope confirmed: add permissionMode test coverage to tests/test_schema.py. Acceptance criteria: all 6 values pass, invalid value fails. Out of scope: CLI, manifest, templates.",
+  "evidence": {
+    "filesRead": ["CLAUDE.md", "docs/memory/status.md"],
+    "decisions": [
+      "Target file: tests/test_schema.py",
+      "Values to cover: default, plan, acceptEdits, auto, dontAsk, bypassPermissions, invalid",
+      "Out of scope: CLI commands, manifest, role templates"
+    ]
+  },
+  "nextRequiredStage": "plan",
+  "timestamp": "2026-05-05T10:00:00"
+}
