@@ -16,7 +16,7 @@ five minutes.
 | C.6   | Template Package Layout Cleanup   | ✅ Done   |
 | D     | Manifest v0 Schema                | ✅ Done   |
 | E     | Minimal init / validate / spawn   | ✅ Done   |
-| F     | Diff / Upgrade / Uninstall Dry-Run| 🔄 Next   |
+| F     | Diff / Upgrade / Uninstall Dry-Run| ✅ Done   |
 
 ## Stage E: Minimal CLI (complete)
 
@@ -33,11 +33,17 @@ First complete end-to-end user loop is working:
 All commands support `--target-dir DIR` to target a different directory.
 78 integration tests passing (tests/test_teamkit_cli.py).
 
-## Stage F: Maintenance (current next)
+## Stage F: Maintenance (complete)
 
   python3 src/teamkit.py diff
-  python3 src/teamkit.py upgrade --dry-run
-  python3 src/teamkit.py uninstall --dry-run
+  python3 src/teamkit.py upgrade     # always dry-run; --apply not yet supported
+  python3 src/teamkit.py uninstall   # always dry-run; --apply not yet supported
+
+`diff`        — detects local edits (MODIFIED) and available template upgrades (UPGRADABLE)
+`upgrade`     — preview which installed files would be overwritten by current templates
+`uninstall`   — preview which managed files and dirs would be removed
+
+43 maintenance tests passing (tests/test_teamkit_maintenance.py).
 
 ## Out of Scope (forever)
 

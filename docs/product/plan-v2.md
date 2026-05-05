@@ -78,7 +78,19 @@ structure.
 - `roadmap.md`: project roadmap overview
 
 ## Stage F — Diff / Upgrade / Uninstall Dry-Run
-- Maintenance flow, only after Stage E is validated
+- `teamkit diff [--target-dir DIR]`
+  - compares each installed file sha256 against manifest record (detects local edits)
+  - also checks whether the template source has changed since install (detects upgradable files)
+  - exits 0; outputs UNCHANGED / MODIFIED / UPGRADABLE / MISSING per file
+- `teamkit upgrade [--dry-run] [--target-dir DIR]`
+  - preview-only: shows which files would be upgraded from current templates
+  - warns when locally modified files would have edits overwritten
+  - exits 0; --apply not implemented (Stage F is dry-run only)
+- `teamkit uninstall [--dry-run] [--target-dir DIR]`
+  - preview-only: shows which managed files and directories would be removed
+  - warns when locally modified files would be lost
+  - exits 0; --apply not implemented (Stage F is dry-run only)
+- `tests/test_teamkit_maintenance.py`: 43 stdlib-only tests (subprocess-based)
 
 ## Deliberately Postponed
 - 8-role template library

@@ -39,6 +39,15 @@ Run the RTK CLI with Python 3 — no dependencies to install:
   # Print copy-pasteable Agent Teams launch prompt
   python3 src/teamkit.py spawn-prompt
 
+  # Show drift between installed files and current templates
+  python3 src/teamkit.py diff
+
+  # Preview which files would be upgraded (dry-run only)
+  python3 src/teamkit.py upgrade
+
+  # Preview which files would be removed (dry-run only)
+  python3 src/teamkit.py uninstall
+
 Use `--target-dir DIR` to target a directory other than the current one.
 Use `--force` with `init` to overwrite an existing installation.
 
@@ -88,6 +97,7 @@ The first working loop is complete:
   python3 tests/test_process.py
   python3 tests/test_manifest_schema.py
   python3 tests/test_teamkit_cli.py
+  python3 tests/test_teamkit_maintenance.py
 
 ## Key Files
 
@@ -105,6 +115,7 @@ The first working loop is complete:
   tests/test_process.py                        — process evidence tests
   tests/test_manifest_schema.py                — manifest schema tests
   tests/test_teamkit_cli.py                    — CLI integration tests (78 tests)
+  tests/test_teamkit_maintenance.py            — maintenance dry-run tests (43 tests)
   docs/manifest-reference.md                  — manifest format reference
   templates/default/agents/team-coordinator.md — default coordinator template
   templates/default/agents/team-implementer.md — default implementer template

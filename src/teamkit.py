@@ -359,6 +359,237 @@ Constraints:
 
 
 # ---------------------------------------------------------------------------
+# Shared helper: load manifest
+# ---------------------------------------------------------------------------
+
+def _load_manifest(target: Path) -> "tuple[dict, Path] | tuple[None, Path]":
+    """Return (manifest_dict, manifest_path). manifest_dict is None on error."""
+    manifest_path = target / ".claude" / "teamkit" / "manifest.json"
+    if not manifest_path.exists():
+        return None, manifest_path
+    try:
+        return json.loads(manifest_path.read_text(encoding="utf-8")), manifest_path
+    except json.JSONDecodeError:
+        return None, manifest_path
+
+
+def _template_source(entry: dict) -> "Path | None":
+    """Resolve the original template source for a managed file entry."""
+    src_rel = entry.get("sourceTemplate", "")
+    if not src_rel:
+        return None
+    candidate = _REPO_ROOT / src_rel
+    return candidate if candidate.exists() else None
+
+
+# ---------------------------------------------------------------------------
+# Command: diff
+# ---------------------------------------------------------------------------
+
+def cmd_diff(args: argparse.Namespace) -> int:
+    target = Path(args.target_dir).resolve()
+    manifest, manifest_path = _load_manifest(target)
+
+    if manifest is None:
+        print(
+            f"ERROR  No manifest found at {manifest_path}.\n"
+            f"       Run 'teamkit init default' first.",
+            file=sys.stderr,
+        )
+        return 1
+
+    managed = manifest.get("managedFiles", [])
+    changed: list[str] = []
+    missing: list[str] = []
+    template_changed: list[str] = []
+    ok_count = 0
+
+    for entry in managed:
+        rel = entry.get("path", "")
+        installed = target / rel
+        recorded_sha = entry.get("sha256", "")
+
+        if not installed.exists():
+            missing.append(rel)
+            continue
+
+        actual_sha = _sha256(installed)
+        if actual_sha != recorded_sha:
+            changed.append(rel)
+            continue
+
+        # Check whether the template source has drifted from installed
+        src = _template_source(entry)
+        if src is not None and _sha256(src) != actual_sha:
+            template_changed.append(rel)
+        else:
+            ok_count += 1
+
+    total = len(managed)
+    if not changed and not missing and not template_changed:
+        print(f"All {total} managed file(s) match their installed state and current templates.")
+        return 0
+
+    if ok_count:
+        print(f"  UNCHANGED  ({ok_count} file(s))")
+
+    for rel in sorted(changed):
+        print(f"  MODIFIED   {rel}  (installed file differs from manifest sha256 — local edits)")
+
+    for rel in sorted(template_changed):
+        print(f"  UPGRADABLE {rel}  (template has changed since install — run upgrade)")
+
+    for rel in sorted(missing):
+        print(f"  MISSING    {rel}  (not present on disk)")
+
+    drift = len(changed) + len(missing)
+    upgradable = len(template_changed)
+    parts = []
+    if drift:
+        parts.append(f"{drift} drifted")
+    if upgradable:
+        parts.append(f"{upgradable} upgradable")
+    print(f"\nSummary: {', '.join(parts)} of {total} managed file(s).")
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# Command: upgrade --dry-run
+# ---------------------------------------------------------------------------
+
+def cmd_upgrade(args: argparse.Namespace) -> int:
+    target = Path(args.target_dir).resolve()
+    manifest, manifest_path = _load_manifest(target)
+
+    if manifest is None:
+        print(
+            f"ERROR  No manifest found at {manifest_path}.\n"
+            f"       Run 'teamkit init default' first.",
+            file=sys.stderr,
+        )
+        return 1
+
+    managed = manifest.get("managedFiles", [])
+    upgradable: list[tuple[str, Path]] = []   # (rel_path, src)
+    skipped: list[str] = []
+
+    for entry in managed:
+        rel = entry.get("path", "")
+        installed = target / rel
+        recorded_sha = entry.get("sha256", "")
+
+        if not installed.exists():
+            skipped.append(f"{rel}  (missing — skipped)")
+            continue
+
+        src = _template_source(entry)
+        if src is None:
+            skipped.append(f"{rel}  (no template source — skipped)")
+            continue
+
+        installed_sha = _sha256(installed)
+        src_sha = _sha256(src)
+
+        if src_sha == installed_sha:
+            # Already up to date
+            continue
+
+        if installed_sha != recorded_sha:
+            # Locally modified — warn but still list as upgradable
+            skipped.append(
+                f"{rel}  (locally modified — would overwrite local edits)"
+            )
+            upgradable.append((rel, src))
+        else:
+            upgradable.append((rel, src))
+
+    if not upgradable and not skipped:
+        print("All managed files are already up to date. Nothing to upgrade.")
+        return 0
+
+    print("[dry-run] The following files would be upgraded:")
+    for rel, src in sorted(upgradable, key=lambda t: t[0]):
+        print(f"  UPGRADE  {rel}")
+        print(f"           source: {src.relative_to(_REPO_ROOT)}")
+
+    if skipped:
+        print("\n[dry-run] Skipped / warnings:")
+        for note in skipped:
+            print(f"  SKIP  {note}")
+
+    print(f"\n[dry-run] {len(upgradable)} file(s) would be upgraded.")
+    print("Re-run with --apply to perform the upgrade." if not args.dry_run else
+          "This was a dry-run. No files were modified.")
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# Command: uninstall --dry-run
+# ---------------------------------------------------------------------------
+
+def cmd_uninstall(args: argparse.Namespace) -> int:
+    target = Path(args.target_dir).resolve()
+    manifest, manifest_path = _load_manifest(target)
+
+    if manifest is None:
+        print(
+            f"ERROR  No manifest found at {manifest_path}.\n"
+            f"       Run 'teamkit init default' first.",
+            file=sys.stderr,
+        )
+        return 1
+
+    managed = manifest.get("managedFiles", [])
+    to_remove: list[str] = []
+    locally_modified: list[str] = []
+    already_gone: list[str] = []
+
+    for entry in managed:
+        rel = entry.get("path", "")
+        installed = target / rel
+        recorded_sha = entry.get("sha256", "")
+
+        if not installed.exists():
+            already_gone.append(rel)
+            continue
+
+        actual_sha = _sha256(installed)
+        if actual_sha != recorded_sha:
+            locally_modified.append(rel)
+        to_remove.append(rel)
+
+    dirs_to_prune = {
+        str((target / ".claude" / "agents").relative_to(target)),
+        str((target / ".claude" / "teamkit" / "process").relative_to(target)),
+        str((target / ".claude" / "teamkit").relative_to(target)),
+    }
+
+    print("[dry-run] The following files would be removed:")
+    for rel in sorted(to_remove):
+        note = "  (locally modified — edits would be lost)" if rel in locally_modified else ""
+        print(f"  REMOVE  {rel}{note}")
+
+    if already_gone:
+        print("\n[dry-run] Already absent (would be skipped):")
+        for rel in sorted(already_gone):
+            print(f"  ABSENT  {rel}")
+
+    print(f"\n[dry-run] Manifest would be removed: {manifest_path.relative_to(target)}")
+    print("[dry-run] Empty directories that would be pruned:")
+    for d in sorted(dirs_to_prune):
+        print(f"  PRUNE  {d}  (if empty after removal)")
+
+    if locally_modified:
+        print(
+            f"\nWARNING  {len(locally_modified)} file(s) have local modifications and would be lost."
+        )
+
+    print(f"\n[dry-run] {len(to_remove)} file(s) would be removed.")
+    print("This was a dry-run. No files were modified.")
+    return 0
+
+
+# ---------------------------------------------------------------------------
 # CLI entry point
 # ---------------------------------------------------------------------------
 
@@ -401,6 +632,39 @@ def build_parser() -> argparse.ArgumentParser:
         help="Print a copy-pasteable Agent Teams launch prompt.",
     )
 
+    # diff
+    sub.add_parser(
+        "diff",
+        help=(
+            "Show differences between installed files and current templates. "
+            "Detects local edits and available upgrades."
+        ),
+    )
+
+    # upgrade (dry-run only for now)
+    p_upgrade = sub.add_parser(
+        "upgrade",
+        help="Preview which installed files would be upgraded (dry-run by default).",
+    )
+    p_upgrade.add_argument(
+        "--dry-run",
+        action="store_true",
+        default=True,
+        help="Preview changes without modifying files (default; --apply not yet supported).",
+    )
+
+    # uninstall (dry-run only for now)
+    p_uninstall = sub.add_parser(
+        "uninstall",
+        help="Preview which installed files would be removed (dry-run by default).",
+    )
+    p_uninstall.add_argument(
+        "--dry-run",
+        action="store_true",
+        default=True,
+        help="Preview removals without modifying files (default; --apply not yet supported).",
+    )
+
     return parser
 
 
@@ -418,6 +682,12 @@ def main(argv: "list[str] | None" = None) -> int:
         return cmd_validate(args)
     if args.command == "spawn-prompt":
         return cmd_spawn_prompt(args)
+    if args.command == "diff":
+        return cmd_diff(args)
+    if args.command == "upgrade":
+        return cmd_upgrade(args)
+    if args.command == "uninstall":
+        return cmd_uninstall(args)
 
     print(f"ERROR  Unknown command: {args.command}", file=sys.stderr)
     return 2

@@ -1,11 +1,12 @@
 # RTK Project Memory
 
 ## Current Status
-Stages A through E complete.
+Stages A through F complete.
 Protocol docs, memory docs, Issue #1 cleanup, 4-role default
 templates, process contract, evidence checker, template package
-layout cleanup, manifest v0 schema, and minimal CLI are done.
-First complete user loop (init → validate → spawn-prompt) is working.
+layout cleanup, manifest v0 schema, minimal CLI, and maintenance
+dry-run commands (diff/upgrade/uninstall) are all done.
+Full MVP user loop working: init → validate → spawn-prompt → diff → upgrade → uninstall.
 
 ## Completed So Far
 - Research phase complete (docs/research/10-final-report.md)
@@ -52,16 +53,24 @@ First complete user loop (init → validate → spawn-prompt) is working.
 - E: README.md updated with Usage section and test commands
 - E: docs/product/plan-v2.md Stage E expanded with actual deliverables
 - python3 tests/test_teamkit_cli.py: 78 passed, 0 failed
+- F: diff: detects MODIFIED (local edits) and UPGRADABLE (template drift) per managed file
+- F: upgrade --dry-run: lists files to upgrade; warns on local modifications
+- F: uninstall --dry-run: lists files and dirs to remove; warns on local modifications
+- F: all maintenance commands exit 0; --apply not implemented (Stage F = dry-run only)
+- F: tests/test_teamkit_maintenance.py: 43 passed, 0 failed
+- F: docs/product/plan-v2.md Stage F expanded
+- F: README.md updated with diff/upgrade/uninstall usage
+- F: roadmap.md Stage F marked Done
+- python3 tests/test_teamkit_maintenance.py: 43 passed, 0 failed
 
 ## Current Allowed Scope
-The next stage is Stage F:
-- Implement `teamkit diff --dry-run`: compare installed files against templates
-- Implement `teamkit upgrade --dry-run`: preview what would be upgraded
-- Implement `teamkit uninstall --dry-run`: preview what would be removed
-- Maintenance commands are safe to implement now that the init loop is validated
+Stages A through F are complete. The RTK MVP onboarding loop is fully implemented.
+Any further work requires defining a Stage G (e.g. --apply mode for upgrade/uninstall,
+8-role template expansion, or CI integration). No new scope should be added without
+confirming with the product manager.
 
 ## Current Forbidden Scope
-- Diff / upgrade / uninstall with --apply (write-mode) until dry-run is validated
+- upgrade --apply / uninstall --apply (write-mode, not yet planned)
 - 8-role template library expansion
 - Adapters, hooks, MCP, Web UI, worktrees
 - GitHub Issues, PR management, workflow executor
@@ -69,12 +78,12 @@ The next stage is Stage F:
 - Any reads or writes to ~/.claude/teams
 
 ## Next Recommended Task
-Stage F — maintenance dry-run commands:
-- `teamkit diff`: compare .claude/agents/* and .claude/teamkit/process/* against templates
-- `teamkit upgrade --dry-run`: show which files would be upgraded
-- `teamkit uninstall --dry-run`: show which files would be removed
-- Add tests for each dry-run command
-- Do NOT implement --apply mode in Stage F
+All MVP stages complete. Possible Stage G options:
+1. upgrade --apply and uninstall --apply (destructive write-mode)
+2. 8-role template library
+3. CI/CD integration guide
+4. Packaging as a standalone script or pip install
+Confirm direction with user before starting.
 
 ## Decisions Made This Session
 - 4 roles only for the default team (no 8-role expansion yet)
@@ -86,12 +95,11 @@ Stage F — maintenance dry-run commands:
 - Manifest tracks only installed files, not evidence artifacts or runtime state
 - sha256 required and pattern-validated in manifest schema
 - managedFiles must not be empty in a valid manifest
-- CLI is a single stdlib-only Python file (src/teamkit.py); no setup.py or pip needed
-- validate_process.py dynamically imported via importlib to avoid code duplication
-- init refuses second run without --force to prevent accidental overwrites
-- spawn-prompt never outputs ~/.claude/teams references (permanent boundary)
-- roadmap.md is a user-facing file, not a developer-internal document
-- plan-v2 stage order is fixed: templates → C.5 → C.6 → manifest → CLI → maintenance
+- diff compares sha256 of installed file against manifest record (local edits) AND against template source (upgradable)
+- upgrade/uninstall are always dry-run in Stage F; --apply not implemented
+- upgrade still lists locally-modified files as upgradable but also puts a SKIP warning
+- uninstall lists dirs to PRUNE only if they would be empty after removal
+- stage order is final: A→B→C→C.5→C.6→D→E→F; no new stages without user approval
 
 ## Test Status
   python3 tests/test_schema.py — 84 passed, 0 failed
@@ -99,3 +107,4 @@ Stage F — maintenance dry-run commands:
   python3 tests/test_process.py — 42 passed, 0 failed
   python3 tests/test_manifest_schema.py — 62 passed, 0 failed
   python3 tests/test_teamkit_cli.py — 78 passed, 0 failed
+  python3 tests/test_teamkit_maintenance.py — 43 passed, 0 failed
