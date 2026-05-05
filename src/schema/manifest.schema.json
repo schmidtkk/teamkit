@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rtk/schema/manifest.schema.json",
+  "title": "RTK Manifest v0",
+  "description": "Tracks repo-local files installed by Repo Team Kit. Installed at .claude/teamkit/manifest.json. Tracks only managed template files — not runtime state, evidence artifacts, or Agent Teams configuration.",
+  "type": "object",
+  "required": ["schemaVersion", "rtkVersion", "template", "installedAt", "managedFiles"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "description": "Version of this manifest schema. Currently '1.0.0'.",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "rtkVersion": {
+      "type": "string",
+      "description": "Version of RTK that produced this manifest.",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "template": {
+      "type": "object",
+      "description": "The template package that was installed.",
+      "required": ["name", "version"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Template package name, e.g. 'default'.",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "description": "Template package version.",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$"
+        }
+      }
+    },
+    "installedAt": {
+      "type": "string",
+      "description": "ISO-8601 datetime when the template package was installed.",
+      "format": "date-time"
+    },
+    "managedFiles": {
+      "type": "array",
+      "description": "Ordered list of repo-local files RTK installed and manages. Must not be empty.",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/managedFile"
+      }
+    }
+  },
+  "$defs": {
+    "managedFile": {
+      "type": "object",
+      "description": "A single repo-local file installed and managed by RTK.",
+      "required": ["path", "kind", "sourceTemplate", "templateVersion", "sha256", "installedAt"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Repo-relative install path of this file, e.g. '.claude/agents/team-coordinator.md'.",
+          "minLength": 1
+        },
+        "kind": {
+          "type": "string",
+          "description": "Category of this managed file.",
+          "enum": ["agent-template", "process-contract", "skill", "config", "documentation"]
+        },
+        "sourceTemplate": {
+          "type": "string",
+          "description": "Repo-relative path to the source template file that was copied, e.g. 'templates/default/agents/team-coordinator.md'.",
+          "minLength": 1
+        },
+        "templateVersion": {
+          "type": "string",
+          "description": "Version of the source template at install time.",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$"
+        },
+        "sha256": {
+          "type": "string",
+          "description": "SHA-256 hex digest of the installed file content at install time.",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "installedAt": {
+          "type": "string",
+          "description": "ISO-8601 datetime when this individual file was installed.",
+          "format": "date-time"
+        }
+      }
+    }
+  }
+}

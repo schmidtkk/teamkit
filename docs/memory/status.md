@@ -1,10 +1,11 @@
 # RTK Project Memory
 
 ## Current Status
-Stages A, B, C, C.5, and C.6 complete.
+Stages A, B, C, C.5, C.6, and D complete.
 Protocol docs, memory docs, Issue #1 cleanup, 4-role default
-templates, process contract, evidence checker, and template package
-layout cleanup are done. No CLI commands implemented. No manifest implemented.
+templates, process contract, evidence checker, template package
+layout cleanup, and manifest v0 schema are done.
+No CLI commands implemented.
 
 ## Completed So Far
 - Research phase complete (docs/research/10-final-report.md)
@@ -31,19 +32,27 @@ layout cleanup are done. No CLI commands implemented. No manifest implemented.
 - tests/test_process.py: 42 passed, 0 failed
 - docs/product/plan-v2.md: Stage C.5 added
 - docs/product/user-flow.md: evidence-aware flow section added
-- README.md: process contract section added- C.6: templates/default/agents/ and templates/default/process/ layout
+- README.md: process contract section added
+- C.6: templates/default/agents/ and templates/default/process/ layout
 - C.6: all TEAM_PROCESS.md path references updated
 - C.6: validate command updated to --agents-dir templates/default/agents
 - C.6: docs/product/user-flow.md template layout section added
-- C.6: docs/product/plan-v2.md Stage C.6 added- python3 tests/test_schema.py: 84 passed, 0 failed
+- C.6: docs/product/plan-v2.md Stage C.6 added
+- D: src/schema/manifest.schema.json created (JSON Schema draft 2020-12)
+- D: docs/manifest-reference.md created
+- D: tests/test_manifest_schema.py: 62 passed, 0 failed
+- D: tests/manifest_fixtures/: valid + 2 invalid fixtures
+- python3 tests/test_schema.py: 84 passed, 0 failed
 - python3 src/validate.py --agents-dir templates/default/agents --all-files: all OK
 - python3 tests/test_process.py: 42 passed, 0 failed
+- python3 tests/test_manifest_schema.py: 62 passed, 0 failed
 
 ## Current Allowed Scope
-The next stage is Stage D:
-- Implement manifest v0: `.claude/teamkit/manifest.json` format
-- Track which files RTK installed, at what version
-- Required foundation for diff and uninstall
+The next stage is Stage E:
+- Implement minimal `teamkit init default` CLI
+- Implement minimal `teamkit validate` CLI
+- Implement `teamkit spawn-prompt`
+- First complete user loop: init → validate → spawn-prompt
 
 ## Current Forbidden Scope
 - teamkit init / validate / spawn-prompt CLI
@@ -55,12 +64,15 @@ The next stage is Stage D:
 - Any reads or writes to ~/.claude/teams
 
 ## Next Recommended Task
-Stage D — manifest v0:
-- Define `src/schema/manifest.schema.json` (JSON Schema)
-- Document the manifest file format
-- No CLI yet — manifest format only
+Stage E — minimal init / validate / spawn-prompt:
+- `teamkit init default`: copy templates/default/agents/* to .claude/agents/,
+  copy templates/default/process/* to .claude/teamkit/process/,
+  write .claude/teamkit/manifest.json
+- `teamkit validate`: run src/validate.py against .claude/agents/
+- `teamkit spawn-prompt`: print copy-pasteable Agent Teams launch prompt
+- Must work end-to-end before anything else is added
 
-Do not implement init or validate CLI in the same session.
+Do not implement diff, upgrade, or uninstall in the same session.
 
 ## Decisions Made This Session
 - 4 roles only for the default team (no 8-role expansion yet)
@@ -69,9 +81,13 @@ Do not implement init or validate CLI in the same session.
 - ~/.claude/teams is permanently off-limits for RTK
 - templates/default/agents/ for agent files; templates/default/process/ for process docs
 - This separation prevents validate.py from attempting frontmatter parsing on process docs
+- Manifest tracks only installed files, not evidence artifacts or runtime state
+- sha256 required and pattern-validated in manifest schema
+- managedFiles must not be empty in a valid manifest
 - plan-v2 stage order is fixed: templates → C.5 → C.6 → manifest → CLI → maintenance
 
 ## Test Status
   python3 tests/test_schema.py — 84 passed, 0 failed
   python3 src/validate.py --agents-dir templates/default/agents --all-files — 4 OK
   python3 tests/test_process.py — 42 passed, 0 failed
+  python3 tests/test_manifest_schema.py — 62 passed, 0 failed

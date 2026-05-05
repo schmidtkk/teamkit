@@ -51,11 +51,15 @@ process/ disambiguates the two file types before manifest v0 freezes the
 structure.
 
 ## Stage D — Manifest v0
-- Define `src/schema/manifest.schema.json` (JSON Schema)
-- Document the manifest file format
-- Track which files RTK installed, at what version, in which directory
-- Required foundation for diff and uninstall
-- No CLI yet — manifest format only
+- Define `src/schema/manifest.schema.json` (JSON Schema draft 2020-12)
+- Create `docs/manifest-reference.md`: human-readable manifest reference
+- Create `tests/test_manifest_schema.py`: 62 stdlib-only tests
+- Create fixture files: valid manifest + 2 invalid fixtures
+- Track: agent templates, process contracts, skills, config, documentation
+- Does NOT track: runtime state, evidence artifacts, ~/.claude/teams
+- Required fields: schemaVersion, rtkVersion, template, installedAt, managedFiles
+- Each managed file: path, kind, sourceTemplate, templateVersion, sha256, installedAt
+- sha256 required and pattern-validated (^[0-9a-f]{64}$)
 
 ## Stage E — Minimal init / validate / spawn-prompt
 - First complete user loop

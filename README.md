@@ -22,10 +22,9 @@ RTK solves the repeated work of:
 - Does not include a workflow executor, MCP server, or Web UI
 
 ## Current Status
-Stages A, B, C, and C.5 complete.
-Protocol docs, memory docs, Issue #1 cleanup, 4-role templates,
-and process contract + evidence checker are done.
-No CLI commands are implemented yet.
+Stages A, B, C, C.5, C.6, and D complete.
+Protocol docs, 4-role templates, process contract, template layout
+cleanup, and manifest v0 schema are done. No CLI commands implemented.
 
 ## Process Contract and Hallucination Suppression
 
@@ -61,24 +60,28 @@ The first working loop will be:
   python3 src/validate.py --agents-dir templates/default/agents --all-files
   python3 tests/test_schema.py
   python3 tests/test_process.py
+  python3 tests/test_manifest_schema.py
 
 ## Key Files
 
-  CLAUDE.md                              — development protocol
-  docs/memory/status.md                  — current project state
-  docs/product/problem-statement.md      — user problem definition
-  docs/product/plan-v2.md                — staged implementation plan
-  src/schema/agent-frontmatter.json      — canonical RTK schema
-  src/schema/process-evidence.schema.json — evidence artifact schema
-  src/validate.py                        — dependency-free validator
-  src/validate_process.py               — process evidence checker
-  tests/test_schema.py                   — schema/validator tests
-  tests/test_process.py                  — process evidence tests
-  templates/default/agents/team-coordinator.md  — default coordinator template
-  templates/default/agents/team-implementer.md  — default implementer template
-  templates/default/agents/team-reviewer.md     — default reviewer template
-  templates/default/agents/team-tester.md       — default tester template
-  templates/default/process/TEAM_PROCESS.md     — team process contract
+  CLAUDE.md                                    — development protocol
+  docs/memory/status.md                        — current project state
+  docs/product/problem-statement.md            — user problem definition
+  docs/product/plan-v2.md                      — staged implementation plan
+  src/schema/agent-frontmatter.json            — canonical RTK agent schema
+  src/schema/process-evidence.schema.json      — evidence artifact schema
+  src/schema/manifest.schema.json              — manifest v0 schema
+  src/validate.py                              — dependency-free agent validator
+  src/validate_process.py                      — process evidence checker
+  tests/test_schema.py                         — schema/validator tests
+  tests/test_process.py                        — process evidence tests
+  tests/test_manifest_schema.py                — manifest schema tests
+  docs/manifest-reference.md                  — manifest format reference
+  templates/default/agents/team-coordinator.md — default coordinator template
+  templates/default/agents/team-implementer.md — default implementer template
+  templates/default/agents/team-reviewer.md    — default reviewer template
+  templates/default/agents/team-tester.md      — default tester template
+  templates/default/process/TEAM_PROCESS.md    — team process contract
 
 ## Template Package Layout
 
@@ -86,8 +89,8 @@ The first working loop will be:
   templates/default/process/  — process contract documents (not subagent files)
 
 This separation prevents non-agent process documents from being
-validated as subagent templates. Manifest v0 will track both
-directories separately.
+validated as subagent templates. Manifest v0 tracks both directories
+using the `kind` field (`agent-template` vs `process-contract`).
 
 ## Development Protocol
 Before making any changes, read CLAUDE.md and
