@@ -385,6 +385,155 @@ finally:
     cleanup(d)
 
 # ---------------------------------------------------------------------------
+# validate — malformed managedFiles: not a list
+# ---------------------------------------------------------------------------
+
+section("validate — managedFiles not a list")
+
+d = make_temp_dir()
+try:
+    run(["init", "default"], cwd=str(d))
+    mp = d / ".claude" / "teamkit" / "manifest.json"
+    m = json.loads(mp.read_text(encoding="utf-8"))
+    m["managedFiles"] = {"bad": "dict"}
+    mp.write_text(json.dumps(m), encoding="utf-8")
+    r = run(["validate"], cwd=str(d))
+    check("validate exits 1 when managedFiles is not a list", r.returncode == 1,
+          f"exit={r.returncode}")
+    check("validate ERROR mentions managedFiles type",
+          "managedFiles" in r.stdout and ("list" in r.stdout or "ERROR" in r.stdout))
+finally:
+    cleanup(d)
+
+# ---------------------------------------------------------------------------
+# validate — malformed managedFiles: entry not a dict
+# ---------------------------------------------------------------------------
+
+section("validate — managedFiles entry not a dict")
+
+d = make_temp_dir()
+try:
+    run(["init", "default"], cwd=str(d))
+    mp = d / ".claude" / "teamkit" / "manifest.json"
+    m = json.loads(mp.read_text(encoding="utf-8"))
+    m["managedFiles"] = ["not_a_dict"]
+    mp.write_text(json.dumps(m), encoding="utf-8")
+    r = run(["validate"], cwd=str(d))
+    check("validate exits 1 when managedFiles entry is not a dict", r.returncode == 1,
+          f"exit={r.returncode}")
+    check("validate ERROR mentions object/dict for entry",
+          "ERROR" in r.stdout and ("object" in r.stdout or "dict" in r.stdout.lower()))
+finally:
+    cleanup(d)
+
+# ---------------------------------------------------------------------------
+# validate — malformed managedFiles: entry missing path
+# ---------------------------------------------------------------------------
+
+section("validate — managedFiles entry missing path")
+
+d = make_temp_dir()
+try:
+    run(["init", "default"], cwd=str(d))
+    mp = d / ".claude" / "teamkit" / "manifest.json"
+    m = json.loads(mp.read_text(encoding="utf-8"))
+    m["managedFiles"] = [{"sha256": "abc", "kind": "agent-template"}]
+    mp.write_text(json.dumps(m), encoding="utf-8")
+    r = run(["validate"], cwd=str(d))
+    check("validate exits 1 when entry missing path", r.returncode == 1,
+          f"exit={r.returncode}")
+    check("validate ERROR mentions missing path field",
+          "path" in r.stdout and "ERROR" in r.stdout)
+finally:
+    cleanup(d)
+
+# ---------------------------------------------------------------------------
+# validate — malformed managedFiles: entry path not a string
+# ---------------------------------------------------------------------------
+
+section("validate — managedFiles entry path not a string")
+
+d = make_temp_dir()
+try:
+    run(["init", "default"], cwd=str(d))
+    mp = d / ".claude" / "teamkit" / "manifest.json"
+    m = json.loads(mp.read_text(encoding="utf-8"))
+    m["managedFiles"] = [{"path": 42, "sha256": "abc"}]
+    mp.write_text(json.dumps(m), encoding="utf-8")
+    r = run(["validate"], cwd=str(d))
+    check("validate exits 1 when path is not a string", r.returncode == 1,
+          f"exit={r.returncode}")
+    check("validate ERROR mentions path type",
+          "path" in r.stdout and "ERROR" in r.stdout)
+finally:
+    cleanup(d)
+
+# ---------------------------------------------------------------------------
+# validate — malformed managedFiles: entry missing sha256
+# ---------------------------------------------------------------------------
+
+section("validate — managedFiles entry missing sha256")
+
+d = make_temp_dir()
+try:
+    run(["init", "default"], cwd=str(d))
+    mp = d / ".claude" / "teamkit" / "manifest.json"
+    m = json.loads(mp.read_text(encoding="utf-8"))
+    m["managedFiles"] = [{"path": ".claude/agents/team-coordinator.md"}]
+    mp.write_text(json.dumps(m), encoding="utf-8")
+    r = run(["validate"], cwd=str(d))
+    check("validate exits 1 when entry missing sha256", r.returncode == 1,
+          f"exit={r.returncode}")
+    check("validate ERROR mentions sha256 field",
+          "sha256" in r.stdout and "ERROR" in r.stdout)
+finally:
+    cleanup(d)
+
+# ---------------------------------------------------------------------------
+# validate — path traversal: absolute path in managedFiles
+# ---------------------------------------------------------------------------
+
+section("validate — path traversal: absolute path")
+
+d = make_temp_dir()
+try:
+    run(["init", "default"], cwd=str(d))
+    mp = d / ".claude" / "teamkit" / "manifest.json"
+    m = json.loads(mp.read_text(encoding="utf-8"))
+    m["managedFiles"] = [{"path": "/etc/passwd", "sha256": "abc"}]
+    mp.write_text(json.dumps(m), encoding="utf-8")
+    r = run(["validate"], cwd=str(d))
+    check("validate exits 1 for absolute path in managedFiles", r.returncode == 1,
+          f"exit={r.returncode}")
+    check("validate ERROR mentions absolute or relative",
+          "ERROR" in r.stdout and ("absolute" in r.stdout or "relative" in r.stdout))
+    check("validate does not read /etc/passwd",
+          "/etc/passwd" not in r.stdout or "ERROR" in r.stdout)
+finally:
+    cleanup(d)
+
+# ---------------------------------------------------------------------------
+# validate — path traversal: '..' in managedFiles path
+# ---------------------------------------------------------------------------
+
+section("validate — path traversal: .. in path")
+
+d = make_temp_dir()
+try:
+    run(["init", "default"], cwd=str(d))
+    mp = d / ".claude" / "teamkit" / "manifest.json"
+    m = json.loads(mp.read_text(encoding="utf-8"))
+    m["managedFiles"] = [{"path": "../../etc/passwd", "sha256": "abc"}]
+    mp.write_text(json.dumps(m), encoding="utf-8")
+    r = run(["validate"], cwd=str(d))
+    check("validate exits 1 for .. path in managedFiles", r.returncode == 1,
+          f"exit={r.returncode}")
+    check("validate ERROR mentions ..",
+          "ERROR" in r.stdout and ".." in r.stdout)
+finally:
+    cleanup(d)
+
+# ---------------------------------------------------------------------------
 # validate — no installation
 # ---------------------------------------------------------------------------
 

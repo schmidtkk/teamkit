@@ -334,33 +334,98 @@ def cmd_validate(args: argparse.Namespace) -> int:
         print("Validation failed. Fix errors and re-run.", file=sys.stderr)
         return 1
 
-    _MANIFEST_REQUIRED = ("schemaVersion", "rtkVersion", "template", "installedAt", "managedFiles")
+    # managedFiles is handled separately in Check 5 with full type validation
+    _MANIFEST_REQUIRED = ("schemaVersion", "rtkVersion", "template", "installedAt")
     for field in _MANIFEST_REQUIRED:
         if field not in manifest:
             _err(f"manifest.json missing required field: {field}")
 
     # ------------------------------------------------------------------
-    # Check 5: managedFiles is non-empty
+    # Check 5: managedFiles exists, is a list, and is non-empty
     # ------------------------------------------------------------------
-    managed = manifest.get("managedFiles", [])
-    if not managed:
-        _err("manifest.json managedFiles is empty")
+    if "managedFiles" not in manifest:
+        _err("manifest.json missing required field: managedFiles")
+        managed: list = []
+    elif not isinstance(manifest["managedFiles"], list):
+        _err(
+            f"manifest.json managedFiles must be a list, "
+            f"got {type(manifest['managedFiles']).__name__}"
+        )
+        managed = []
     else:
-        _ok(f"manifest.json ({len(managed)} managed file(s))")
+        managed = manifest["managedFiles"]
+        if not managed:
+            _err("manifest.json managedFiles is empty")
+        else:
+            _ok(f"manifest.json ({len(managed)} managed file(s))")
 
     # ------------------------------------------------------------------
-    # Check 6 + 7: every managed file exists and sha256 matches
+    # Check 6 + 7: every managed file entry is valid, exists, sha256 matches
+    # Path traversal safety: reject absolute paths, paths with '..', and
+    # paths that resolve outside target.
     # ------------------------------------------------------------------
-    for entry in managed:
-        rel = entry.get("path", "")
-        if not rel:
-            _err("manifest.json has a managedFile entry with no 'path' field")
+    for idx, entry in enumerate(managed):
+        entry_label = f"managedFiles[{idx}]"
+
+        # Entry must be a dict
+        if not isinstance(entry, dict):
+            _err(
+                f"manifest.json {entry_label} must be an object, "
+                f"got {type(entry).__name__}"
+            )
             continue
-        installed = target / rel
+
+        # path must be present and a non-empty string
+        rel = entry.get("path")
+        if rel is None:
+            _err(f"manifest.json {entry_label} missing 'path' field")
+            continue
+        if not isinstance(rel, str):
+            _err(
+                f"manifest.json {entry_label} 'path' must be a string, "
+                f"got {type(rel).__name__}"
+            )
+            continue
+        if not rel:
+            _err(f"manifest.json {entry_label} 'path' is empty")
+            continue
+
+        # sha256 must be present and a string
+        recorded_sha = entry.get("sha256")
+        if recorded_sha is None:
+            _err(f"manifest.json {entry_label} ({rel!r}) missing 'sha256' field")
+            continue
+        if not isinstance(recorded_sha, str):
+            _err(
+                f"manifest.json {entry_label} ({rel!r}) 'sha256' must be a string, "
+                f"got {type(recorded_sha).__name__}"
+            )
+            continue
+
+        # Path safety: reject absolute paths
+        if Path(rel).is_absolute():
+            _err(f"manifest.json {entry_label} 'path' must be relative, got: {rel!r}")
+            continue
+
+        # Path safety: reject '..' components
+        if ".." in Path(rel).parts:
+            _err(f"manifest.json {entry_label} 'path' must not contain '..': {rel!r}")
+            continue
+
+        # Path safety: resolved path must stay inside target
+        try:
+            installed = (target / rel).resolve()
+            installed.relative_to(target)
+        except ValueError:
+            _err(
+                f"manifest.json {entry_label} 'path' resolves outside target directory: {rel!r}"
+            )
+            continue
+
         if not installed.exists():
             _err(f"managed file missing: {rel}")
             continue
-        recorded_sha = entry.get("sha256", "")
+
         actual_sha = _sha256(installed)
         if actual_sha != recorded_sha:
             _err(
@@ -524,11 +589,26 @@ def _load_manifest(target: Path) -> "tuple[dict, Path] | tuple[None, Path]":
 
 
 def _template_source(entry: dict) -> "Path | None":
-    """Resolve the original template source for a managed file entry."""
+    """Resolve the original template source for a managed file entry.
+
+    Safety: only returns a Path when sourceTemplate is a relative path that
+    resolves inside _REPO_ROOT. Returns None (treat as unknown/skipped) for
+    absolute paths, paths with '..', or paths that escape the repo root.
+    """
     src_rel = entry.get("sourceTemplate", "")
-    if not src_rel:
+    if not src_rel or not isinstance(src_rel, str):
         return None
-    candidate = _REPO_ROOT / src_rel
+    # Reject absolute paths
+    if Path(src_rel).is_absolute():
+        return None
+    # Reject '..' components
+    if ".." in Path(src_rel).parts:
+        return None
+    try:
+        candidate = (_REPO_ROOT / src_rel).resolve()
+        candidate.relative_to(_REPO_ROOT.resolve())
+    except (ValueError, OSError):
+        return None
     return candidate if candidate.exists() else None
 
 

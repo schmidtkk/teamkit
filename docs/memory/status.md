@@ -112,13 +112,17 @@ Tag v0.1.0 if review passes. No new features before the tag.
 - validate is a full installation health check (not just frontmatter); exit 0 = all green
 - --apply message replaced: no false promise that apply mode exists
 - --force overwrites any conflicting file; does not require prior RTK manifest
+- managedFiles is fully type-validated (list, entries are dicts, path/sha256 are strings)
+- validate rejects absolute paths, '..' components, and paths that escape target directory
+- _template_source rejects absolute paths, '..', and paths that escape _REPO_ROOT
+- Hardening regression tests added (malformed managedFiles, path traversal)
 
 ## Test Status
   python3 tests/test_schema.py — 84 passed, 0 failed
   python3 src/validate.py --agents-dir templates/default/agents --all-files — 4 OK
   python3 tests/test_process.py — 42 passed, 0 failed
   python3 tests/test_manifest_schema.py — 62 passed, 0 failed
-  python3 tests/test_teamkit_cli.py — 93 passed, 0 failed
+  python3 tests/test_teamkit_cli.py — 108 passed, 0 failed
   python3 tests/test_teamkit_maintenance.py — 43 passed, 0 failed
   python3 tests/test_teamkit_g.py — 60 passed, 0 failed
-  Total: 380 passed, 0 failed (Stage H)
+  Total: 395 passed, 0 failed (Stage H + hardening patch)
