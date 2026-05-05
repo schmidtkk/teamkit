@@ -1,11 +1,10 @@
 # RTK Project Memory
 
 ## Current Status
-v0.1.1 dogfood hardening in progress.
+v0.1.1 validation trial PASSED. Awaiting mentor milestone decision.
 
-v0.1.0 is complete and validated (tagged d8884e6).
-External deepwiki-open (TypeScript/Next.js) trial: PASSED.
-Friction found: trial workspace was not a git repo.
+v0.1.0 complete and tagged (d8884e6).
+External deepwiki-open (TypeScript/Next.js) trial: PASSED (friction: not a git repo).
 
 v0.1.1 changes applied:
 - spawn-prompt: added workspace readiness section (git repo, diff-based evidence, test/build commands, dependencies)
@@ -14,6 +13,12 @@ v0.1.1 changes applied:
 - docs/product/live-trial-checklist.md: created
 - docs/product/dogfood-plan.md: added "Before live trial" pointer
 - CHANGELOG.md: v0.1.1 Unreleased section added
+
+v0.1.1 validation trial (proper git repo, Python stdlib):
+- Workspace: /tmp/rtk-validation-trial (git init, branch master)
+- All 7 stages PASSED with real git diff evidence
+- Workspace readiness section confirmed effective (no friction)
+- docs/product/dogfood-runs/external-trial-git-repo-20260505.md created
 
 ## Completed So Far
 - Research phase complete (docs/research/10-final-report.md)
@@ -104,8 +109,8 @@ v0.1.1 changes applied:
 - v0.1.1: dogfood-summary.md and live-trial-checklist.md created
 
 ## Current Allowed Scope
-v0.1.1 dogfood hardening. After commit + push: run one more external trial on
-a properly initialized git repo. Then decide next milestone.
+Awaiting mentor milestone decision after v0.1.1 validation trial.
+Expected next: safe uninstall --apply (mentor recommended this before upgrade --apply).
 
 ## Current Forbidden Scope
 - upgrade --apply / uninstall --apply
@@ -118,8 +123,11 @@ a properly initialized git repo. Then decide next milestone.
 - CI integration
 
 ## Next Recommended Task
-After v0.1.1 commit and push: run one more external dogfood trial on a proper git repo.
-Then decide: safe uninstall --apply vs upgrade --apply vs packaging.
+Await mentor feedback on v0.1.1 validation trial. If approved:
+- Tag v0.1.1
+- Implement safe uninstall --apply (per mentor recommendation)
+- Then safe upgrade --apply
+- Then packaging
 
 ## Decisions Made This Session
 - 4 roles only for the default team (no 8-role expansion yet)
