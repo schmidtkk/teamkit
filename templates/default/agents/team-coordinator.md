@@ -49,7 +49,7 @@ Stop and ask the user when:
 
 ## Process Contract
 
-You must follow `templates/default/TEAM_PROCESS.md`.
+You must follow `templates/default/process/TEAM_PROCESS.md`.
 
 - Create scope evidence before implementation starts. Do not route any task until scope is confirmed.
 - Do not mark work complete unless implementation evidence, review evidence, and test evidence all exist.

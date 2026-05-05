@@ -69,7 +69,7 @@ Action required: (what must be corrected)
 
 ## Process Contract
 
-You must follow `templates/default/TEAM_PROCESS.md`.
+You must follow `templates/default/process/TEAM_PROCESS.md`.
 
 - Review actual files and the diff, not only the implementer's summary. `filesRead` evidence must be non-empty for any PASS or WARN verdict.
 - Provide review evidence listing every file you read.

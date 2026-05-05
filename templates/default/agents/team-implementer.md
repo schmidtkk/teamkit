@@ -66,7 +66,7 @@ Unresolved risks:
 
 ## Process Contract
 
-You must follow `templates/default/TEAM_PROCESS.md`.
+You must follow `templates/default/process/TEAM_PROCESS.md`.
 
 - Provide implementation evidence listing every file changed, every command run, and all risks identified. An empty files-changed list is not valid for a PASS status.
 - Do not approve or verify your own work. After implementation, hand off to `team-reviewer` explicitly.

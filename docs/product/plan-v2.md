@@ -21,7 +21,7 @@ Plan v2 is strictly ordered by user value.
 - No other roles until these are validated
 
 ## Stage C.5 — Team Process Contract + Evidence Gate Protocol
-- Add `templates/default/TEAM_PROCESS.md`: 7-stage process contract
+- Add `templates/default/process/TEAM_PROCESS.md`: 7-stage process contract
 - Add `src/schema/process-evidence.schema.json`: evidence artifact schema
 - Add `src/validate_process.py`: dependency-free evidence checker
 - Add process fixture files and `tests/test_process.py`
@@ -38,9 +38,24 @@ claude-code-harness (doctor UX, validation), and Spec Kit/OpenSpec
 (acceptance criteria discipline). RTK remains a lifecycle manager,
 not a harness or runtime.
 
+## Stage C.6 — Template Package Layout Cleanup
+- Move `templates/default/team-*.md` → `templates/default/agents/`
+- Move `templates/default/TEAM_PROCESS.md` → `templates/default/process/`
+- Update all path references in role templates, docs, and validate commands
+- Validate with: `python3 src/validate.py --agents-dir templates/default/agents --all-files`
+
+Rationale: co-locating agent templates and process documents in the same
+directory caused `validate.py --all-files` to attempt frontmatter validation
+on `TEAM_PROCESS.md`, which has no frontmatter. Separating agents/ and
+process/ disambiguates the two file types before manifest v0 freezes the
+structure.
+
 ## Stage D — Manifest v0
-- Track which files RTK installed
+- Define `src/schema/manifest.schema.json` (JSON Schema)
+- Document the manifest file format
+- Track which files RTK installed, at what version, in which directory
 - Required foundation for diff and uninstall
+- No CLI yet — manifest format only
 
 ## Stage E — Minimal init / validate / spawn-prompt
 - First complete user loop

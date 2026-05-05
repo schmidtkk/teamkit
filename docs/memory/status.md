@@ -1,10 +1,10 @@
 # RTK Project Memory
 
 ## Current Status
-Stages A, B, C, and C.5 complete.
+Stages A, B, C, C.5, and C.6 complete.
 Protocol docs, memory docs, Issue #1 cleanup, 4-role default
-templates, process contract, and evidence checker are done.
-No CLI commands implemented. No manifest implemented.
+templates, process contract, evidence checker, and template package
+layout cleanup are done. No CLI commands implemented. No manifest implemented.
 
 ## Completed So Far
 - Research phase complete (docs/research/10-final-report.md)
@@ -20,20 +20,23 @@ No CLI commands implemented. No manifest implemented.
 - docs/research/11-implementation-issues.md: updated to 8-field
   narrow RTK schema, excluded fields documented
 - tests/test_schema.py: all permissionMode values now covered
-- templates/default/team-coordinator.md: created, validates OK
-- templates/default/team-implementer.md: created, validates OK
-- templates/default/team-reviewer.md: created, validates OK
-- templates/default/team-tester.md: created, validates OK
-- templates/default/TEAM_PROCESS.md: team process contract (7 stages)
+- templates/default/agents/team-coordinator.md: created, validates OK
+- templates/default/agents/team-implementer.md: created, validates OK
+- templates/default/agents/team-reviewer.md: created, validates OK
+- templates/default/agents/team-tester.md: created, validates OK
+- templates/default/process/TEAM_PROCESS.md: team process contract (7 stages)
 - src/schema/process-evidence.schema.json: evidence artifact schema
 - src/validate_process.py: dependency-free evidence checker
 - tests/process_fixtures/: 5 valid + 6 invalid fixtures
 - tests/test_process.py: 42 passed, 0 failed
 - docs/product/plan-v2.md: Stage C.5 added
 - docs/product/user-flow.md: evidence-aware flow section added
-- README.md: process contract section added
-- python3 tests/test_schema.py: 84 passed, 0 failed
-- python3 src/validate.py --agents-dir templates/default --all-files: all OK
+- README.md: process contract section added- C.6: templates/default/agents/ and templates/default/process/ layout
+- C.6: all TEAM_PROCESS.md path references updated
+- C.6: validate command updated to --agents-dir templates/default/agents
+- C.6: docs/product/user-flow.md template layout section added
+- C.6: docs/product/plan-v2.md Stage C.6 added- python3 tests/test_schema.py: 84 passed, 0 failed
+- python3 src/validate.py --agents-dir templates/default/agents --all-files: all OK
 - python3 tests/test_process.py: 42 passed, 0 failed
 
 ## Current Allowed Scope
@@ -64,10 +67,11 @@ Do not implement init or validate CLI in the same session.
 - Process contract is template-level only, not a workflow engine
 - Evidence checker is dependency-free, no new dependencies
 - ~/.claude/teams is permanently off-limits for RTK
-- templates live at templates/default/, not .claude/agents/
-- plan-v2 stage order is fixed: templates → C.5 → manifest → CLI → maintenance
+- templates/default/agents/ for agent files; templates/default/process/ for process docs
+- This separation prevents validate.py from attempting frontmatter parsing on process docs
+- plan-v2 stage order is fixed: templates → C.5 → C.6 → manifest → CLI → maintenance
 
 ## Test Status
   python3 tests/test_schema.py — 84 passed, 0 failed
-  python3 src/validate.py --agents-dir templates/default --all-files — 4 OK
+  python3 src/validate.py --agents-dir templates/default/agents --all-files — 4 OK
   python3 tests/test_process.py — 42 passed, 0 failed

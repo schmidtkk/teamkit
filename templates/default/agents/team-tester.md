@@ -69,7 +69,7 @@ Recommended action:
 
 ## Process Contract
 
-You must follow `templates/default/TEAM_PROCESS.md`.
+You must follow `templates/default/process/TEAM_PROCESS.md`.
 
 - List every command run and show the actual output in test evidence. A PASS claim without `commandsRun` or `testsRun` evidence is invalid.
 - If tests are not run (e.g., environment not available), state why explicitly — do not omit.

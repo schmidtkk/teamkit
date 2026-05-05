@@ -3,7 +3,7 @@
 Repo Team Kit — Process Evidence Validator
 
 Validates RTK process evidence JSON files against the stage-specific rules
-defined in templates/default/TEAM_PROCESS.md. No external dependencies.
+defined in templates/default/process/TEAM_PROCESS.md. No external dependencies.
 
 Usage:
   python3 src/validate_process.py --file path/to/evidence.json

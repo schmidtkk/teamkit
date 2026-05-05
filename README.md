@@ -29,7 +29,7 @@ No CLI commands are implemented yet.
 
 ## Process Contract and Hallucination Suppression
 
-RTK deploys a team process contract (`templates/default/TEAM_PROCESS.md`)
+RTK deploys a team process contract (`templates/default/process/TEAM_PROCESS.md`)
 alongside role templates. The process contract defines 7 stages
 (scope, plan, implement, self-check, review, test, release-summary),
 each with a required owner role and required evidence artifacts.
@@ -58,6 +58,7 @@ The first working loop will be:
 
 ## How to Run Current Tests
 
+  python3 src/validate.py --agents-dir templates/default/agents --all-files
   python3 tests/test_schema.py
   python3 tests/test_process.py
 
@@ -73,7 +74,20 @@ The first working loop will be:
   src/validate_process.py               — process evidence checker
   tests/test_schema.py                   — schema/validator tests
   tests/test_process.py                  — process evidence tests
-  templates/default/TEAM_PROCESS.md     — team process contract
+  templates/default/agents/team-coordinator.md  — default coordinator template
+  templates/default/agents/team-implementer.md  — default implementer template
+  templates/default/agents/team-reviewer.md     — default reviewer template
+  templates/default/agents/team-tester.md       — default tester template
+  templates/default/process/TEAM_PROCESS.md     — team process contract
+
+## Template Package Layout
+
+  templates/default/agents/   — Claude subagent templates (validated by src/validate.py)
+  templates/default/process/  — process contract documents (not subagent files)
+
+This separation prevents non-agent process documents from being
+validated as subagent templates. Manifest v0 will track both
+directories separately.
 
 ## Development Protocol
 Before making any changes, read CLAUDE.md and

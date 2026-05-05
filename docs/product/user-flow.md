@@ -38,7 +38,23 @@ RTK does not create, read, or edit ~/.claude/teams.
   team-reviewer      — read-only review, no code modifications
   team-tester        — runs and records tests
 
-## 7. Expected Files After Init
+## 7. Template Package Layout
+
+Templates are organized into two subdirectories:
+
+  templates/default/agents/   — Claude subagent templates
+    team-coordinator.md
+    team-implementer.md
+    team-reviewer.md
+    team-tester.md
+
+  templates/default/process/  — process contract documents
+    TEAM_PROCESS.md
+
+This separation prevents non-agent process documents from being
+validated as subagent templates by `src/validate.py`.
+
+## 8. Expected Files After Init
 
   .claude/agents/team-coordinator.md
   .claude/agents/team-implementer.md
@@ -56,7 +72,7 @@ evidence-aware flow works as follows:
 
 1. **RTK deploys roles and process contract**
    `teamkit init default` installs role templates and
-   `templates/default/TEAM_PROCESS.md` into the repo.
+   `templates/default/process/TEAM_PROCESS.md` into the repo.
 
 2. **Agent Team follows process contract**
    Each agent reads `TEAM_PROCESS.md` and produces evidence
