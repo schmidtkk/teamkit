@@ -239,7 +239,7 @@ finally:
 # 7. Process contract exists but is not listed in manifest
 # ---------------------------------------------------------------------------
 
-section("7. Process contract exists but not listed in manifest")
+section("7. Process contract exists but not listed in manifest — must fail")
 
 d = make_temp_dir()
 try:
@@ -252,27 +252,29 @@ try:
     ]
     mp.write_text(json.dumps(m), encoding="utf-8")
 
-    # Validate should still check process contract presence on disk
+    # Manifest is the source of truth: process contract on disk but not listed
+    # in manifest must fail validation (RTK cannot diff/upgrade/uninstall it).
     r = run(["validate"], cwd=str(d))
-    # The process contract file still exists on disk, so validate reports OK
-    # for its presence; but now managedFiles has only 4 entries (still non-empty).
-    # This is the boundary: the file is on disk, listed entries still have
-    # sha256 checks. The key question is: does validate still report the process
-    # contract as OK via Check 8 (disk check)?
-    #
-    # Under current implementation: Check 8 looks at the disk path directly,
-    # so the process contract IS present and Check 8 reports OK.
-    # The manifest does not list it, but that is not currently a validate error —
-    # the manifest integrity check covers only listed managed files.
-    #
-    # Assert exit 0 here — the process contract is on disk even if unlisted.
-    # This documents the current expected behavior.
     check(
-        "process contract on disk (unlisted in manifest) still passes validate",
-        r.returncode == 0,
+        "exit code 1 when process contract exists but is not in manifest",
+        r.returncode == 1,
         f"exit={r.returncode}\nstdout={r.stdout[:400]}",
     )
-    check("output does NOT report process contract missing", "process contract missing" not in r.stdout)
+    check(
+        "output contains ERROR for untracked process contract",
+        "ERROR" in r.stdout,
+        f"stdout={r.stdout[:400]}",
+    )
+    check(
+        "output mentions process contract",
+        "process contract" in r.stdout,
+        f"stdout={r.stdout[:400]}",
+    )
+    check(
+        "output mentions manifest or managedFiles",
+        "manifest" in r.stdout or "managedFiles" in r.stdout,
+        f"stdout={r.stdout[:400]}",
+    )
 finally:
     cleanup(d)
 

@@ -437,12 +437,39 @@ def cmd_validate(args: argparse.Namespace) -> int:
             _ok(f"sha256 OK: {rel}")
 
     # ------------------------------------------------------------------
-    # Check 8: process contract exists
+    # Check 8: process contract exists on disk
     # ------------------------------------------------------------------
     if not process_contract.exists():
         _err(f"process contract missing: {process_contract.relative_to(target)}")
     else:
         _ok(f"process contract: {process_contract.relative_to(target)}")
+
+    # ------------------------------------------------------------------
+    # Check 9: process contract is tracked in manifest
+    # Manifest is the source of truth for RTK-managed files. A process
+    # contract that exists on disk but is not listed in manifest cannot
+    # be safely diffed, upgraded, or uninstalled by RTK.
+    # ------------------------------------------------------------------
+    if managed:  # only check if managedFiles was non-empty (already reported otherwise)
+        process_contract_rel = str(process_contract.relative_to(target))
+        # Normalise path separators for comparison
+        process_contract_rel_norm = process_contract_rel.replace("\\", "/")
+        manifest_process_entries = [
+            e for e in managed
+            if isinstance(e, dict)
+            and e.get("kind") == "process-contract"
+            and isinstance(e.get("path"), str)
+            and e.get("path", "").replace("\\", "/") == process_contract_rel_norm
+        ]
+        if not manifest_process_entries:
+            _err(
+                f"process contract exists but is not tracked in manifest: "
+                f"{process_contract.relative_to(target)}\n"
+                f"             Re-run 'teamkit init default --force' to repair, or add "
+                f"the entry to manifest.managedFiles."
+            )
+        else:
+            _ok(f"process contract tracked in manifest")
 
     # ------------------------------------------------------------------
     # Summary

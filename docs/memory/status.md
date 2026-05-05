@@ -1,12 +1,15 @@
 # RTK Project Memory
 
 ## Current Status
-Stage H complete. v0.1.0-rc1 is ready for tag and review.
-Full install validation in `teamkit validate` (8 checks, path
-traversal safety). tests/test_teamkit_validate_full.py added (45
-tests). docs/product/dogfood-plan.md created. roadmap.md updated
-with Stage G and H entries. README.md updated to reflect H
-completion.
+Stage H patch applied. Manifest completeness check for process
+contract now enforced in `teamkit validate`.
+
+A process contract that exists on disk but is not listed in
+manifest.managedFiles now fails validation with an actionable
+ERROR. Manifest is the source of truth for RTK-managed files.
+
+446 tests passing (0 failed). Pushed for review.
+Awaiting PM review sign-off before tagging v0.1.0-rc1.
 
 ## Completed So Far
 - Research phase complete (docs/research/10-final-report.md)
@@ -74,7 +77,9 @@ completion.
      every managed file present on disk, sha256 drift, process contract presence
 - H: path traversal safety: absolute paths and '..' in manifest paths rejected
 - H: tests/test_teamkit_cli.py: updated + validate failure case sections
-- H: tests/test_teamkit_validate_full.py: 45 tests covering all 12 required cases
+- H: tests/test_teamkit_validate_full.py: 47 tests (was 45; test 7 changed from pass→fail for untracked process contract)
+- H-patch: validate Check 9 added: process contract must be listed in manifest.managedFiles with kind=process-contract
+- H-patch: manifest is source of truth — unlisted process contract now fails with actionable ERROR
 - H: cmd_upgrade --apply wording removed; now says "dry-run only" clearly
 - H: README.md: --force semantics clarified; status updated to H; test list updated
 - H: CHANGELOG.md: created for v0.1.0-rc1
@@ -96,9 +101,8 @@ Next action: tag v0.1.0-rc1 if review passes, then run dogfood plan.
 - No new scope until v0.1.0 review passes
 
 ## Next Recommended Task
-Tag v0.1.0-rc1 if review passes.
-Then run dogfood plan (docs/product/dogfood-plan.md) on at least 3 real repos.
-Do not add new features before dogfood findings are reviewed.
+Await PM review sign-off. Do not tag v0.1.0-rc1 until review passes.
+After review passes: tag v0.1.0-rc1, then run dogfood plan on real repos.
 
 ## Decisions Made This Session
 - 4 roles only for the default team (no 8-role expansion yet)
