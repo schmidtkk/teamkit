@@ -50,10 +50,20 @@ Run the RTK CLI with Python 3 — no dependencies to install:
   # Preview which files would be removed (dry-run only)
   python3 src/teamkit.py uninstall
 
-> **Note (v0.1.0-rc2):** This is a release candidate. The `upgrade` and
-> `uninstall` commands are dry-run only in this release — they preview what
-> would change but do not apply any modifications. Use them to verify behavior
-> before a stable release ships write support.
+  # Actually remove managed files (with confirmation prompt)
+  python3 src/teamkit.py uninstall --apply
+
+  # Remove managed files without prompt (for scripts)
+  python3 src/teamkit.py uninstall --apply --yes
+
+  # Back up modified files before removing them
+  python3 src/teamkit.py uninstall --apply --yes --backup
+
+> **Note (v0.2.0-alpha1):** `uninstall --apply` is now available with a
+> comprehensive safety model: local-edit refusal, confirmation prompt
+> (bypass with `--yes`), and optional `--backup` mode. `upgrade --apply`
+> remains dry-run only. Use `uninstall` (no `--apply`) to preview without
+> modifying files.
 
 Use `--target-dir DIR` to target a directory other than the current one.
 

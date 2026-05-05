@@ -2,6 +2,40 @@
 
 All notable changes to Repo Team Kit are documented here.
 
+## [Unreleased] — v0.2.0-alpha1
+
+### Added
+
+- **Safe `uninstall --apply`** — removes managed files with comprehensive
+  safety model:
+  - Local-edit refusal: refuses if any managed file's sha256 has changed
+    since install (unless `--backup`)
+  - `--yes` flag skips confirmation prompt for scripted use
+  - `--backup` flag creates `.rtk-backup` copies of modified files before
+    removal
+  - Confirmation prompt required by default when stdin is available
+  - Managed-file-only deletion — never removes unmanaged files in `.claude/`
+  - Empty RTK-owned directory cleanup (`.claude/agents/`,
+    `.claude/teamkit/`, `.claude/` only if RTK-only)
+  - Never touches `~/.claude/teams`
+
+### Tests
+
+- 48 new tests in `tests/test_teamkit_uninstall_apply.py`:
+  - Clean install removal with `--yes`
+  - Confirmation prompt abort (`n`) and proceed (`y`)
+  - Local-edit refusal (exit 1)
+  - `--backup` creates backup then removes
+  - Unmanaged file preservation
+  - Empty directory pruning
+  - Non-RTK file preservation in `.claude/`
+  - Dry-run unchanged (no `--apply`)
+  - Missing manifest error
+  - Missing managed file on disk (skip + warn)
+  - Combined `--apply --yes --backup`
+  - Empty stdin abort
+  - `~/.claude/teams` safety boundary
+
 ## [Unreleased] — v0.1.1
 
 ### Added

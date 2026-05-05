@@ -1,24 +1,19 @@
 # RTK Project Memory
 
 ## Current Status
-v0.1.1 validation trial PASSED. Awaiting mentor milestone decision.
+v0.2.0-alpha1: uninstall --apply IMPLEMENTED, 48 tests passing.
+Awaiting mentor review of implementation.
 
-v0.1.0 complete and tagged (d8884e6).
-External deepwiki-open (TypeScript/Next.js) trial: PASSED (friction: not a git repo).
+v0.1.1 validation trial PASSED. Mentor approved uninstall --apply plan.
+v0.1.1 tagged (ae43e76), pushed to review-origin.
 
-v0.1.1 changes applied:
-- spawn-prompt: added workspace readiness section (git repo, diff-based evidence, test/build commands, dependencies)
-- 4 new spawn-prompt tests (119 total)
-- docs/product/dogfood-summary.md: created
-- docs/product/live-trial-checklist.md: created
-- docs/product/dogfood-plan.md: added "Before live trial" pointer
-- CHANGELOG.md: v0.1.1 Unreleased section added
-
-v0.1.1 validation trial (proper git repo, Python stdlib):
-- Workspace: /tmp/rtk-validation-trial (git init, branch master)
-- All 7 stages PASSED with real git diff evidence
-- Workspace readiness section confirmed effective (no friction)
-- docs/product/dogfood-runs/external-trial-git-repo-20260505.md created
+v0.2.0-alpha1 changes:
+- src/teamkit.py: _uninstall_apply() function with safety model
+- src/teamkit.py: cmd_uninstall() routes --apply to _uninstall_apply()
+- src/teamkit.py: build_parser() updated with --apply, --yes, --backup flags
+- tests/test_teamkit_uninstall_apply.py: 48 tests, all passing
+- CHANGELOG.md: v0.2.0-alpha1 Unreleased section added
+- docs/memory/status.md: updated
 
 ## Completed So Far
 - Research phase complete (docs/research/10-final-report.md)
@@ -109,11 +104,11 @@ v0.1.1 validation trial (proper git repo, Python stdlib):
 - v0.1.1: dogfood-summary.md and live-trial-checklist.md created
 
 ## Current Allowed Scope
-Awaiting mentor milestone decision after v0.1.1 validation trial.
-Expected next: safe uninstall --apply (mentor recommended this before upgrade --apply).
+uninstall --apply: COMPLETE (v0.2.0-alpha1)
+Next: mentor review → tag v0.2.0-alpha1 → upgrade --apply (if mentor approves)
 
 ## Current Forbidden Scope
-- upgrade --apply / uninstall --apply
+- upgrade --apply (not yet, after uninstall --apply is validated)
 - 8-role template library expansion
 - Automatic tech stack detection for spawn-prompt
 - Adapters, hooks, MCP, Web UI, worktrees
@@ -123,13 +118,20 @@ Expected next: safe uninstall --apply (mentor recommended this before upgrade --
 - CI integration
 
 ## Next Recommended Task
-Await mentor feedback on v0.1.1 validation trial. If approved:
-- Tag v0.1.1
-- Implement safe uninstall --apply (per mentor recommendation)
-- Then safe upgrade --apply
+Send implementation report to mentor. If approved:
+- Tag v0.2.0-alpha1
+- Implement safe upgrade --apply
 - Then packaging
 
 ## Decisions Made This Session
+- uninstall --apply uses 3-tier safety: local-edit refusal, confirmation prompt, --backup mode
+- Confirmation uses stdin input() — empty/EOF/'n' = abort with exit 0
+- No isatty() check — allows piped stdin for testing; non-interactive callers must use --yes
+- --backup creates .rtk-backup copies of locally-modified files only (not pristine files)
+- Empty dir cleanup: only RTK-owned dirs (.claude/agents/, .claude/teamkit/, .claude/ if RTK-only)
+- .claude/ preserved if any non-RTK content exists (files or non-RTK subdirs)
+- Never touches ~/.claude/teams (verified by test)
+- 48 tests covering all safety rules and edge cases
 - 4 roles only for the default team (no 8-role expansion yet)
 - Process contract is template-level only, not a workflow engine
 - Evidence checker is dependency-free, no new dependencies

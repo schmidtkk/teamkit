@@ -804,6 +804,181 @@ def cmd_upgrade(args: argparse.Namespace) -> int:
 # Command: uninstall --dry-run
 # ---------------------------------------------------------------------------
 
+def _uninstall_apply(
+    target: Path,
+    manifest: dict,
+    manifest_path: Path,
+    *,
+    yes: bool = False,
+    backup: bool = False,
+) -> int:
+    """Apply-mode uninstall: remove managed files after safety checks.
+
+    Safety model:
+      - Only manifest-managed files are removed
+      - Local-edit refusal: refuse if sha256 differs (unless --backup)
+      - --backup copies modified files to <file>.rtk-backup before removal
+      - Confirmation required unless --yes
+      - Never touches ~/.claude/teams
+      - Empty RTK-owned dirs cleaned only when safe
+    """
+    managed = manifest.get("managedFiles", [])
+    if not managed:
+        print("No managed files found. Nothing to uninstall.")
+        return 0
+
+    to_remove: list[str] = []
+    locally_modified: list[str] = []
+    already_gone: list[str] = []
+
+    for entry in managed:
+        rel = entry.get("path", "")
+        installed = target / rel
+        recorded_sha = entry.get("sha256", "")
+
+        if not installed.exists():
+            already_gone.append(rel)
+            continue
+
+        actual_sha = _sha256(installed)
+        if actual_sha != recorded_sha:
+            locally_modified.append(rel)
+        to_remove.append(rel)
+
+    if not to_remove and not already_gone:
+        print("No managed files found on disk. Nothing to uninstall.")
+        return 0
+
+    # --- Local-edit refusal (without --backup) ---
+    if locally_modified and not backup:
+        print(
+            f"ERROR  The following managed files have local edits:",
+            file=sys.stderr,
+        )
+        for rel in sorted(locally_modified):
+            print(f"  {rel}  (sha256 mismatch)", file=sys.stderr)
+        print(
+            "\nRefusing to remove files with local edits.\n"
+            "Use --backup to create backups before removing, "
+            "or restore the files first.",
+            file=sys.stderr,
+        )
+        return 1
+
+    # --- Confirmation ---
+    if not yes:
+        print("The following managed files will be removed:")
+        for rel in sorted(to_remove):
+            print(f"  {rel}")
+        if already_gone:
+            print("\nAlready absent (will be skipped):")
+            for rel in sorted(already_gone):
+                print(f"  {rel}")
+        print(f"\nRemove {len(to_remove)} file(s)? [y/N] ", end="", flush=True)
+
+        try:
+            answer = input().strip().lower()
+        except EOFError:
+            answer = ""
+
+        if answer not in ("y", "yes"):
+            print("Aborted. No files were removed.")
+            return 0
+
+    # --- Backup modified files ---
+    backup_count = 0
+    if backup and locally_modified:
+        for rel in sorted(locally_modified):
+            installed = target / rel
+            backup_path = Path(str(installed) + ".rtk-backup")
+            try:
+                shutil.copy2(installed, backup_path)
+                print(f"Backed up {rel} -> {rel}.rtk-backup")
+                backup_count += 1
+            except OSError as e:
+                print(f"ERROR  Failed to back up {rel}: {e}", file=sys.stderr)
+                return 1
+
+    # --- Remove files ---
+    removed_count = 0
+    for rel in sorted(to_remove):
+        installed = target / rel
+        try:
+            installed.unlink()
+            print(f"Removing {rel}")
+            removed_count += 1
+        except OSError as e:
+            print(f"WARNING  Failed to remove {rel}: {e}", file=sys.stderr)
+
+    # --- Remove manifest ---
+    try:
+        manifest_path.unlink()
+        print(f"Removing {manifest_path.relative_to(target)}")
+        removed_count += 1
+    except OSError as e:
+        print(f"WARNING  Failed to remove manifest: {e}", file=sys.stderr)
+
+    # --- Empty-dir cleanup ---
+    rtk_dirs = [
+        target / ".claude" / "agents",
+        target / ".claude" / "teamkit" / "process",
+        target / ".claude" / "teamkit",
+        target / ".claude",
+    ]
+    pruned_dirs: list[str] = []
+    for d in rtk_dirs:
+        if d.is_dir():
+            try:
+                remaining = list(d.iterdir())
+                # For .claude/, only prune if all remaining items are RTK-owned
+                if d.name == ".claude":
+                    rtk_subdirs = {
+                        "agents", "teamkit",
+                    }
+                    all_rtk = all(
+                        item.name in rtk_subdirs
+                        for item in remaining
+                        if item.is_dir()
+                    )
+                    # Check no non-RTK files exist
+                    non_dir_files = [i for i in remaining if not i.is_dir()]
+                    if non_dir_files:
+                        all_rtk = False
+                    if not all_rtk:
+                        continue
+                if not remaining or (d.name == ".claude" and all_rtk):
+                    # Double-check: only remove if truly empty
+                    # (for .claude, we already checked above)
+                    if d.name == ".claude":
+                        # Re-check: only remove if all subdirs were already pruned
+                        # and no files remain
+                        still_has_content = False
+                        for item in remaining:
+                            if item.is_dir():
+                                if item.exists():
+                                    still_has_content = True
+                                    break
+                            else:
+                                still_has_content = True
+                                break
+                        if still_has_content:
+                            continue
+                    d.rmdir()
+                    pruned_dirs.append(str(d.relative_to(target)))
+            except OSError:
+                pass  # Directory not empty or not accessible — skip silently
+
+    for pd in pruned_dirs:
+        print(f"Pruned empty directory: {pd}")
+
+    # --- Summary ---
+    parts = [f"{removed_count} file(s) removed"]
+    if backup_count:
+        parts.append(f"{backup_count} backup(s) created")
+    print(f"Done. {' '.join(parts)}.")
+    return 0
+
+
 def cmd_uninstall(args: argparse.Namespace) -> int:
     target = Path(args.target_dir).resolve()
     manifest, manifest_path = _load_manifest(target)
@@ -816,6 +991,17 @@ def cmd_uninstall(args: argparse.Namespace) -> int:
         )
         return 1
 
+    # --- Apply mode ---
+    if getattr(args, "apply", False):
+        return _uninstall_apply(
+            target,
+            manifest,
+            manifest_path,
+            yes=getattr(args, "yes", False),
+            backup=getattr(args, "backup", False),
+        )
+
+    # --- Dry-run mode (default) ---
     managed = manifest.get("managedFiles", [])
     to_remove: list[str] = []
     locally_modified: list[str] = []
@@ -936,16 +1122,34 @@ def build_parser() -> argparse.ArgumentParser:
         help="Preview changes without modifying files (default; --apply not yet supported).",
     )
 
-    # uninstall (dry-run only for now)
+    # uninstall
     p_uninstall = sub.add_parser(
         "uninstall",
-        help="Preview which installed files would be removed (dry-run by default).",
+        help="Remove installed team template files. Dry-run by default.",
     )
     p_uninstall.add_argument(
         "--dry-run",
         action="store_true",
         default=True,
-        help="Preview removals without modifying files (default; --apply not yet supported).",
+        help="Preview removals without modifying files (default).",
+    )
+    p_uninstall.add_argument(
+        "--apply",
+        action="store_true",
+        default=False,
+        help="Actually remove managed files (requires confirmation or --yes).",
+    )
+    p_uninstall.add_argument(
+        "--yes",
+        action="store_true",
+        default=False,
+        help="Skip confirmation prompt (for scripted use).",
+    )
+    p_uninstall.add_argument(
+        "--backup",
+        action="store_true",
+        default=False,
+        help="Back up modified files before removing them.",
     )
 
     return parser
