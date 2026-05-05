@@ -599,6 +599,14 @@ Before starting any work:
 To begin a work session, state the task and route it to the
 appropriate agent using the Agent Teams sub-agent feature.
 
+Workspace readiness before live teamwork:
+- Confirm this directory is a git repo before using diff-based evidence.
+- If it is not a git repo, initialize git or explicitly state that
+  git diff evidence is unavailable.
+- Identify test/build commands before assigning implementation work.
+- If dependencies are not installed, document that limitation before
+  claiming verification.
+
 Constraints:
 - team-reviewer must not modify implementation files
 - team-implementer must not approve their own work

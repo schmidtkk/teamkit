@@ -232,3 +232,16 @@ Do not run the dogfood trial until:
 
 The purpose of this plan is to define the trial protocol.
 Conduct it after `v0.1.0-rc1` is tagged and reviewed.
+
+---
+
+## Before Live Trial
+
+Before running any live Agent Teams trial, complete all items in:
+
+**[docs/product/live-trial-checklist.md](live-trial-checklist.md)**
+
+Key requirements:
+- Workspace must be a git repo (for `git diff`-based evidence)
+- Test and build commands must be identified before implementation work
+- Dependencies must be installed or their absence explicitly documented

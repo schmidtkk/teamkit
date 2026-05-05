@@ -2,6 +2,37 @@
 
 All notable changes to Repo Team Kit are documented here.
 
+## [Unreleased] — v0.1.1
+
+### Added
+
+- **Workspace readiness guidance in `spawn-prompt`** — new section in the
+  generated prompt instructs teams to confirm the workspace is a git repo
+  before using diff-based evidence, identify test/build commands before
+  implementation, and document dependency gaps rather than silently skipping
+  verification (addresses external dogfood friction finding)
+
+- **`docs/product/live-trial-checklist.md`** — pre-trial checklist covering
+  git initialization, test/build command identification, dependency status,
+  repository instruction reading, RTK validation, and safety boundaries
+
+- **`docs/product/dogfood-summary.md`** — comprehensive summary of all v0.1.0
+  dogfood phases: mechanical install (3 repos), spawn-prompt UX patch, live
+  RTK self trial, external TypeScript/Next.js trial, and friction inventory
+
+- **`docs/product/dogfood-plan.md`** — added "Before live trial" section
+  pointing to live-trial-checklist.md with key readiness requirements
+
+### Tests
+
+- 4 new spawn-prompt assertions in `tests/test_teamkit_cli.py` (119 total):
+  - output includes "git repo"
+  - output includes "diff-based evidence"
+  - output includes "test/build commands"
+  - output includes "dependencies"
+
+---
+
 ## v0.1.0 — 2026-05-05
 
 This is the first stable release of Repo Team Kit.

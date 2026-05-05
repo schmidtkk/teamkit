@@ -1,16 +1,19 @@
 # RTK Project Memory
 
 ## Current Status
-v0.1.0 FINAL — all dogfood phases complete.
+v0.1.1 dogfood hardening in progress.
 
-453 tests passing (0 failed).
+v0.1.0 is complete and validated (tagged d8884e6).
+External deepwiki-open (TypeScript/Next.js) trial: PASSED.
+Friction found: trial workspace was not a git repo.
 
-Dogfood Phase 1 (mechanical install): PASSED — 3 repos, under 10s each
-Dogfood Phase 2 (spawn-prompt UX): PASSED — rc2 patch applied
-Dogfood Phase 3 (live Agent Teams trial): PASSED — commit 5df1832, all 7
-  stages, no fabrication, no self-approval, no ~/.claude/teams access
-
-v0.1.0 tag is ready to create. CHANGELOG.md updated with final section.
+v0.1.1 changes applied:
+- spawn-prompt: added workspace readiness section (git repo, diff-based evidence, test/build commands, dependencies)
+- 4 new spawn-prompt tests (119 total)
+- docs/product/dogfood-summary.md: created
+- docs/product/live-trial-checklist.md: created
+- docs/product/dogfood-plan.md: added "Before live trial" pointer
+- CHANGELOG.md: v0.1.1 Unreleased section added
 
 ## Completed So Far
 - Research phase complete (docs/research/10-final-report.md)
@@ -95,10 +98,14 @@ v0.1.0 tag is ready to create. CHANGELOG.md updated with final section.
 - rc2: CHANGELOG.md updated with v0.1.0-rc2 section
 - Phase 3: live Agent Teams trial — all 7 stages PASSED (5df1832)
 - v0.1.0 final: CHANGELOG.md v0.1.0 section added, docs/memory/status.md updated
+- v0.1.0 tagged d8884e6, pushed to review-origin
+- External trial: deepwiki-open TypeScript/Next.js — all 7 stages PASSED (7c1399d)
+- v0.1.1: spawn-prompt git/diff/toolchain readiness guidance added (+4 tests, 119 total)
+- v0.1.1: dogfood-summary.md and live-trial-checklist.md created
 
 ## Current Allowed Scope
-v0.1.0 final ready to tag. After tagging: collect external user feedback
-before any new feature development.
+v0.1.1 dogfood hardening. After commit + push: run one more external trial on
+a properly initialized git repo. Then decide next milestone.
 
 ## Current Forbidden Scope
 - upgrade --apply / uninstall --apply
@@ -109,11 +116,10 @@ before any new feature development.
 - Agent Teams runtime management
 - Any reads or writes to ~/.claude/teams
 - CI integration
-- No new features until external user feedback gathered
 
 ## Next Recommended Task
-Tag v0.1.0 final. Push to review-origin. Report.
-After v0.1.0 is tagged: collect external feedback / run one more non-self repo trial.
+After v0.1.1 commit and push: run one more external dogfood trial on a proper git repo.
+Then decide: safe uninstall --apply vs upgrade --apply vs packaging.
 
 ## Decisions Made This Session
 - 4 roles only for the default team (no 8-role expansion yet)

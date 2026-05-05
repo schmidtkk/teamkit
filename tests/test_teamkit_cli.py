@@ -577,6 +577,14 @@ try:
     check("spawn-prompt has test command field", "Test command" in r.stdout)
     check("spawn-prompt does not claim ownership of ~/.claude/teams",
           "~/.claude/teams" not in r.stdout or "Do not read" in r.stdout)
+    check("spawn-prompt mentions git repo readiness",
+          "git repo" in r.stdout)
+    check("spawn-prompt mentions diff-based evidence",
+          "diff-based evidence" in r.stdout)
+    check("spawn-prompt mentions test/build commands readiness",
+          "test/build commands" in r.stdout)
+    check("spawn-prompt mentions dependencies readiness",
+          "dependencies" in r.stdout)
     check("spawn-prompt output is non-trivially long", len(r.stdout) > 200,
           f"only {len(r.stdout)} chars")
 finally:
