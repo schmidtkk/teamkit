@@ -17,6 +17,8 @@ five minutes.
 | D     | Manifest v0 Schema                | ✅ Done   |
 | E     | Minimal init / validate / spawn   | ✅ Done   |
 | F     | Diff / Upgrade / Uninstall Dry-Run| ✅ Done   |
+| G     | MVP Hardening + Init Dry-Run      | ✅ Done   |
+| H     | v0.1.0 Release Candidate          | ✅ Done   |
 
 ## Stage E: Minimal CLI (complete)
 
@@ -44,6 +46,45 @@ All commands support `--target-dir DIR` to target a different directory.
 `uninstall`   — preview which managed files and dirs would be removed
 
 43 maintenance tests passing (tests/test_teamkit_maintenance.py).
+
+## Stage G: MVP Hardening + Init Dry-Run (complete)
+
+  bin/teamkit init default --dry-run   # preview without writing
+  bin/teamkit init default --force     # overwrite conflicts
+
+`init --dry-run`  — previews install plan; lists conflicts and exits 1 if blocked
+`init --force`    — overwrites existing RTK target paths (use deliberately)
+`bin/teamkit`     — thin POSIX shell wrapper; run from repo root or add to PATH
+
+60 hardening tests passing (tests/test_teamkit_g.py).
+Walkthrough: docs/product/example-walkthrough.md
+
+## Stage H: v0.1.0 Release Candidate (complete)
+
+`teamkit validate` is now a full RTK installation health check:
+- Agent frontmatter validates against the 8-field RTK schema
+- Manifest exists and is valid JSON with all required fields
+- Every managed file is present on disk
+- Every managed file sha256 matches the manifest record
+- Process contract file exists
+- Path traversal protections for manifest-listed paths
+
+45 full-validate tests passing (tests/test_teamkit_validate_full.py).
+
+CHANGELOG.md and docs/product/dogfood-plan.md created.
+upgrade and uninstall clearly documented as dry-run only in v0.1.0.
+
+## Next Steps (post v0.1.0-rc1 review)
+
+1. **Tag v0.1.0** — if review passes
+2. **Run dogfood plan** on at least 3 real repos (see docs/product/dogfood-plan.md)
+3. **Decide what comes next** based on dogfood findings:
+   - `upgrade --apply` and `uninstall --apply` (Stage I)
+   - 8-role template library expansion
+   - CI integration / automated checks
+   - Adapter documentation for specific repo types
+
+**Do not add new scope before dogfood results are in.**
 
 ## Out of Scope (forever)
 

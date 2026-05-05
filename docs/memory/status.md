@@ -1,12 +1,12 @@
 # RTK Project Memory
 
 ## Current Status
-Stages A through H complete. RTK is a v0.1.0 release candidate.
-`teamkit validate` now performs a full installation health check:
-agent frontmatter, manifest existence + integrity, sha256 drift
-detection, and process contract presence.
-CHANGELOG.md created. --apply wording fixed. --force semantics
-documented in README.
+Stage H complete. v0.1.0-rc1 is ready for tag and review.
+Full install validation in `teamkit validate` (8 checks, path
+traversal safety). tests/test_teamkit_validate_full.py added (45
+tests). docs/product/dogfood-plan.md created. roadmap.md updated
+with Stage G and H entries. README.md updated to reflect H
+completion.
 
 ## Completed So Far
 - Research phase complete (docs/research/10-final-report.md)
@@ -72,14 +72,18 @@ documented in README.
 - H: validate now checks: agents dir, agent frontmatter, manifest existence,
      manifest JSON validity, manifest required fields, managedFiles non-empty,
      every managed file present on disk, sha256 drift, process contract presence
-- H: tests/test_teamkit_cli.py: updated + 5 new validate failure case sections
+- H: path traversal safety: absolute paths and '..' in manifest paths rejected
+- H: tests/test_teamkit_cli.py: updated + validate failure case sections
+- H: tests/test_teamkit_validate_full.py: 45 tests covering all 12 required cases
 - H: cmd_upgrade --apply wording removed; now says "dry-run only" clearly
-- H: README.md: --force semantics clarified (overwrite any conflict, use deliberately)
+- H: README.md: --force semantics clarified; status updated to H; test list updated
 - H: CHANGELOG.md: created for v0.1.0-rc1
+- H: docs/product/dogfood-plan.md: created with trial protocol, metrics, success criteria
+- H: roadmap.md: Stage G and H entries added; post-v0.1.0 next-steps section added
 
 ## Current Allowed Scope
-All MVP stages (A–H) are complete. RTK v0.1.0-rc1 is ready for review.
-Next action: tag v0.1.0 if review passes.
+All MVP stages (A–H) are complete. RTK v0.1.0-rc1 is ready for review and tag.
+Next action: tag v0.1.0-rc1 if review passes, then run dogfood plan.
 
 ## Current Forbidden Scope
 - upgrade --apply / uninstall --apply
@@ -92,7 +96,9 @@ Next action: tag v0.1.0 if review passes.
 - No new scope until v0.1.0 review passes
 
 ## Next Recommended Task
-Tag v0.1.0 if review passes. No new features before the tag.
+Tag v0.1.0-rc1 if review passes.
+Then run dogfood plan (docs/product/dogfood-plan.md) on at least 3 real repos.
+Do not add new features before dogfood findings are reviewed.
 
 ## Decisions Made This Session
 - 4 roles only for the default team (no 8-role expansion yet)

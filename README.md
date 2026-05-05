@@ -22,9 +22,11 @@ RTK solves the repeated work of:
 - Does not include a workflow executor, MCP server, or Web UI
 
 ## Current Status
-Stages A through E complete.
+v0.1.0 release candidate. Stages A through H complete.
 Protocol docs, 4-role templates, process contract, template layout
-cleanup, manifest v0 schema, and minimal CLI are all done.
+cleanup, manifest v0 schema, minimal CLI, maintenance dry-run
+commands, init dry-run + conflict protection, and full install
+validation are all done.
 
 ## Usage
 
@@ -104,6 +106,8 @@ The first working loop is complete:
   python3 tests/test_manifest_schema.py
   python3 tests/test_teamkit_cli.py
   python3 tests/test_teamkit_maintenance.py
+  python3 tests/test_teamkit_g.py
+  python3 tests/test_teamkit_validate_full.py
 
 ## Key Files
 
@@ -120,8 +124,10 @@ The first working loop is complete:
   tests/test_schema.py                         — schema/validator tests
   tests/test_process.py                        — process evidence tests
   tests/test_manifest_schema.py                — manifest schema tests
-  tests/test_teamkit_cli.py                    — CLI integration tests (78 tests)
-  tests/test_teamkit_maintenance.py            — maintenance dry-run tests (43 tests)
+  tests/test_teamkit_cli.py                    — CLI integration tests
+  tests/test_teamkit_maintenance.py            — maintenance dry-run tests
+  tests/test_teamkit_g.py                      — init dry-run + hardening tests
+  tests/test_teamkit_validate_full.py          — full install validation tests
   docs/manifest-reference.md                  — manifest format reference
   templates/default/agents/team-coordinator.md — default coordinator template
   templates/default/agents/team-implementer.md — default implementer template
