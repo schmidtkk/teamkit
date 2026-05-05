@@ -22,7 +22,7 @@ RTK solves the repeated work of:
 - Does not include a workflow executor, MCP server, or Web UI
 
 ## Current Status
-v0.1.0 release candidate. Stages A through H complete.
+v0.1.0-rc2 release candidate. Stages A through H complete.
 Protocol docs, 4-role templates, process contract, template layout
 cleanup, manifest v0 schema, minimal CLI, maintenance dry-run
 commands, init dry-run + conflict protection, and full install
@@ -49,6 +49,11 @@ Run the RTK CLI with Python 3 — no dependencies to install:
 
   # Preview which files would be removed (dry-run only)
   python3 src/teamkit.py uninstall
+
+> **Note (v0.1.0-rc2):** This is a release candidate. The `upgrade` and
+> `uninstall` commands are dry-run only in this release — they preview what
+> would change but do not apply any modifications. Use them to verify behavior
+> before a stable release ships write support.
 
 Use `--target-dir DIR` to target a directory other than the current one.
 
