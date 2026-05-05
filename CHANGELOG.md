@@ -2,6 +2,34 @@
 
 All notable changes to Repo Team Kit are documented here.
 
+## v0.1.0 — 2026-05-05
+
+This is the first stable release of Repo Team Kit.
+
+v0.1.0 includes all rc1 and rc2 changes, plus the successful completion of
+all three dogfood phases. See `docs/product/dogfood-runs/` for trial records.
+
+### Dogfood Validation
+
+- **Phase 1 (Mechanical install)**: PASSED — 3 repos (RTK, Python MCP server,
+  Next.js TypeScript) each installed in under 10 seconds, all `validate` OK
+- **Phase 2 (Spawn prompt UX)**: PATCHED in rc2 — docs/memory/status.md removed,
+  repo-context placeholder added, Agent Teams handoff strengthened
+- **Phase 3 (Live Agent Teams trial)**: PASSED — commit 5df1832 records full
+  trial; all 7 process stages completed with real evidence; no fabrication,
+  no self-approval, no `~/.claude/teams` access
+
+### Known Limitations
+
+- `upgrade --apply` is not implemented — upgrade is dry-run preview only
+- `uninstall --apply` is not implemented — uninstall is dry-run preview only
+- No package installer (pip/brew/npm) — run directly from the cloned repo
+- No CI integration
+- No adapters for specific frameworks
+- No automatic Agent Teams runtime management
+
+---
+
 ## v0.1.0-rc2 — 2026-05-05
 
 ### Changed

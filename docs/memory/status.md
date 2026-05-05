@@ -1,16 +1,16 @@
 # RTK Project Memory
 
 ## Current Status
-v0.1.0-rc2 spawn-prompt UX patch applied and tested.
+v0.1.0 FINAL — all dogfood phases complete.
 
 453 tests passing (0 failed).
 
-Dogfood Phase 1 (mechanical install): PASSED — 3 repos in under 10s
-Dogfood Phase 2 (spawn-prompt UX): PATCHED — docs/memory/status.md removed,
-  repo-context placeholder added, Agent Teams handoff constraints strengthened
-Dogfood Phase 3 (live Agent Teams trial): NOT DONE — blocks v0.1.0 final
+Dogfood Phase 1 (mechanical install): PASSED — 3 repos, under 10s each
+Dogfood Phase 2 (spawn-prompt UX): PASSED — rc2 patch applied
+Dogfood Phase 3 (live Agent Teams trial): PASSED — commit 5df1832, all 7
+  stages, no fabrication, no self-approval, no ~/.claude/teams access
 
-Awaiting mentor review of v0.1.0-rc2. Do not tag until review passes.
+v0.1.0 tag is ready to create. CHANGELOG.md updated with final section.
 
 ## Completed So Far
 - Research phase complete (docs/research/10-final-report.md)
@@ -93,11 +93,12 @@ Awaiting mentor review of v0.1.0-rc2. Do not tag until review passes.
   strengthened Agent Teams handoff constraints ("Do not read/write ~/.claude/teams")
 - rc2: 7 new spawn-prompt tests in test_teamkit_cli.py (115 total, was 108)
 - rc2: CHANGELOG.md updated with v0.1.0-rc2 section
+- Phase 3: live Agent Teams trial — all 7 stages PASSED (5df1832)
+- v0.1.0 final: CHANGELOG.md v0.1.0 section added, docs/memory/status.md updated
 
 ## Current Allowed Scope
-All MVP stages (A–H) are complete. Dogfood Phase 1 passed.
-v0.1.0-rc2 spawn-prompt UX patch applied.
-Next action: mentor review of rc2, then live Agent Teams trial for Phase 2.
+v0.1.0 final ready to tag. After tagging: collect external user feedback
+before any new feature development.
 
 ## Current Forbidden Scope
 - upgrade --apply / uninstall --apply
@@ -108,12 +109,11 @@ Next action: mentor review of rc2, then live Agent Teams trial for Phase 2.
 - Agent Teams runtime management
 - Any reads or writes to ~/.claude/teams
 - CI integration
-- No new features until v0.1.0 final is reached via live Agent Teams trial
+- No new features until external user feedback gathered
 
 ## Next Recommended Task
-Await mentor review of v0.1.0-rc2.
-After review passes: tag v0.1.0-rc2, then run live Agent Teams trial (Dogfood Phase 2).
-Only after live trial: decide v0.1.0 final.
+Tag v0.1.0 final. Push to review-origin. Report.
+After v0.1.0 is tagged: collect external feedback / run one more non-self repo trial.
 
 ## Decisions Made This Session
 - 4 roles only for the default team (no 8-role expansion yet)
