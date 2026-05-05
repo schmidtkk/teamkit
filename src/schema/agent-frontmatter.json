@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rtk:agent-frontmatter/v1",
+  "title": "RTK Agent Frontmatter",
+  "description": "Schema for the minimum safe subset of Claude Code agent frontmatter fields used by Repo Team Kit generated templates. RTK validates all generated .claude/agents/*.md files against this schema. Only fields in this schema are allowed in RTK-generated agent files; unknown fields are flagged as errors.",
+  "type": "object",
+  "required": ["name", "description", "tools"],
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Unique identifier for this agent. Used for explicit invocation by Claude Code. For RTK-managed team roles, must start with 'team-' and must match the filename stem (e.g. 'team-reviewer' for team-reviewer.md)."
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Human-readable description of what this agent does and when to use it. Claude Code uses this for auto-routing tasks to the most appropriate agent."
+    },
+    "tools": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/toolName" },
+      "minItems": 1,
+      "uniqueItems": true,
+      "description": "Explicit allowlist of tools available to this agent. Must be a non-empty list containing only known Claude Code tool names. RTK role templates must always declare their tool surface explicitly — implicit full-access is not permitted."
+    },
+    "disallowedTools": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/toolName" },
+      "uniqueItems": true,
+      "description": "Tools explicitly blocked for this agent. Applied as a blocklist on top of the tools allowlist. Used to enforce read-only or review-only roles (e.g. disallow Write and Edit for reviewer agents). When present, must be a list."
+    },
+    "model": {
+      "$ref": "#/$defs/modelRef",
+      "description": "Model for this agent. Must be one of RTK's supported model labels: shorthand alias (sonnet, opus, haiku), full claude-* model ID, or 'inherit' to use the parent session model."
+    },
+    "permissionMode": {
+      "type": "string",
+      "enum": ["default", "acceptEdits", "auto", "dontAsk", "bypassPermissions", "plan"],
+      "description": "Tool permission approval mode for this agent. RTK-supported modes: default, acceptEdits, auto, dontAsk, bypassPermissions, plan. CAUTION: 'bypassPermissions' skips all confirmation prompts — only use in explicitly sandboxed environments."
+    },
+    "role": {
+      "type": "string",
+      "minLength": 1,
+      "description": "RTK logical role identifier for this agent. Used for team composition and spawn-prompt generation. Examples: coordinator, reviewer, implementer, spec-writer, security-auditor, qa-engineer, architect, debug-specialist."
+    },
+    "templateVersion": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "description": "Semantic version of the RTK template this file was generated from. Format: MAJOR.MINOR.PATCH. Used by 'teamkit diff' and 'teamkit upgrade' for lifecycle management. Example: 1.0.0"
+    }
+  },
+  "$defs": {
+    "toolName": {
+      "type": "string",
+      "enum": [
+        "Agent",
+        "Bash",
+        "Computer",
+        "Edit",
+        "Glob",
+        "Grep",
+        "LS",
+        "MultiEdit",
+        "NotebookEdit",
+        "NotebookRead",
+        "Read",
+        "Task",
+        "TodoRead",
+        "TodoWrite",
+        "WebFetch",
+        "WebSearch",
+        "Write"
+      ],
+      "description": "Official Claude Code tool name. RTK validates tool names against this enum. Unknown tool names in the tools or disallowedTools list are flagged as errors."
+    },
+    "modelRef": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": ["sonnet", "opus", "haiku", "inherit"],
+          "description": "RTK shorthand model alias. 'inherit' uses the parent session model."
+        },
+        {
+          "type": "string",
+          "pattern": "^claude-",
+          "description": "Full Claude model ID. Must start with 'claude-'. Accepted for forward compatibility with future model releases. Example: claude-opus-4-5, claude-sonnet-4-5."
+        }
+      ]
+    }
+  }
+}
