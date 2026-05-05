@@ -2,6 +2,37 @@
 
 All notable changes to Repo Team Kit are documented here.
 
+## v0.1.0-rc2 — 2026-05-05
+
+### Changed
+
+- **spawn-prompt UX patch** — direct dogfood feedback from Phase 1 installs:
+  - Removed RTK-internal `docs/memory/status.md` wording; replaced with
+    repo-generic: "Read CLAUDE.md, AGENTS.md, README.md if present"
+  - Added editable **Repository context** placeholder block so users can
+    fill in project type, language/framework, test command, build command,
+    important directories, and current task before handing off to Claude
+  - Strengthened Agent Teams handoff constraints: explicitly states RTK does
+    not create or manage Claude Agent Teams runtime state, do not read/write
+    `~/.claude/teams`, use repo-local `.claude/agents/` only,
+    "No evidence, no pass. No review, no approval. No test output, no verified."
+
+### Tests
+
+- 7 new spawn-prompt assertions in `tests/test_teamkit_cli.py`:
+  - output does not include `docs/memory/status.md`
+  - output includes `CLAUDE.md`, `AGENTS.md`, `README.md`
+  - output includes "Repository context to fill in"
+  - output includes "Main language/framework" and "Test command"
+
+### Status
+
+- **Dogfood Phase 1 (Mechanical install)**: PASSED — 3 repos in under 10s
+- **Dogfood Phase 2 (Spawn prompt UX)**: Patched in this release
+- **Dogfood Phase 3 (Live Agent Teams trial)**: Not yet done — blocks v0.1.0 final
+
+---
+
 ## v0.1.0-rc1 — 2026-05-05
 
 ### Added

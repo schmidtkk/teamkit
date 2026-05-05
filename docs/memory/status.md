@@ -1,15 +1,16 @@
 # RTK Project Memory
 
 ## Current Status
-Stage H patch applied. Manifest completeness check for process
-contract now enforced in `teamkit validate`.
+v0.1.0-rc2 spawn-prompt UX patch applied and tested.
 
-A process contract that exists on disk but is not listed in
-manifest.managedFiles now fails validation with an actionable
-ERROR. Manifest is the source of truth for RTK-managed files.
+453 tests passing (0 failed).
 
-446 tests passing (0 failed). Pushed for review.
-Awaiting PM review sign-off before tagging v0.1.0-rc1.
+Dogfood Phase 1 (mechanical install): PASSED — 3 repos in under 10s
+Dogfood Phase 2 (spawn-prompt UX): PATCHED — docs/memory/status.md removed,
+  repo-context placeholder added, Agent Teams handoff constraints strengthened
+Dogfood Phase 3 (live Agent Teams trial): NOT DONE — blocks v0.1.0 final
+
+Awaiting mentor review of v0.1.0-rc2. Do not tag until review passes.
 
 ## Completed So Far
 - Research phase complete (docs/research/10-final-report.md)
@@ -85,24 +86,34 @@ Awaiting PM review sign-off before tagging v0.1.0-rc1.
 - H: CHANGELOG.md: created for v0.1.0-rc1
 - H: docs/product/dogfood-plan.md: created with trial protocol, metrics, success criteria
 - H: roadmap.md: Stage G and H entries added; post-v0.1.0 next-steps section added
+- v0.1.0-rc1: tagged and pushed to review-origin (commit a2290c8)
+- Dogfood Phase 1: 3 repos tested (RTK, submit-train-mcp, deepwiki-open), all pass
+- Dogfood report sent to mentor; mentor verdict: mechanical pass only, not full dogfood success
+- rc2: spawn-prompt: removed docs/memory/status.md, added repo-context placeholder block,
+  strengthened Agent Teams handoff constraints ("Do not read/write ~/.claude/teams")
+- rc2: 7 new spawn-prompt tests in test_teamkit_cli.py (115 total, was 108)
+- rc2: CHANGELOG.md updated with v0.1.0-rc2 section
 
 ## Current Allowed Scope
-All MVP stages (A–H) are complete. RTK v0.1.0-rc1 is ready for review and tag.
-Next action: tag v0.1.0-rc1 if review passes, then run dogfood plan.
+All MVP stages (A–H) are complete. Dogfood Phase 1 passed.
+v0.1.0-rc2 spawn-prompt UX patch applied.
+Next action: mentor review of rc2, then live Agent Teams trial for Phase 2.
 
 ## Current Forbidden Scope
 - upgrade --apply / uninstall --apply
 - 8-role template library expansion
+- Automatic tech stack detection for spawn-prompt
 - Adapters, hooks, MCP, Web UI, worktrees
 - GitHub Issues, PR management, workflow executor
 - Agent Teams runtime management
 - Any reads or writes to ~/.claude/teams
 - CI integration
-- No new scope until v0.1.0 review passes
+- No new features until v0.1.0 final is reached via live Agent Teams trial
 
 ## Next Recommended Task
-Await PM review sign-off. Do not tag v0.1.0-rc1 until review passes.
-After review passes: tag v0.1.0-rc1, then run dogfood plan on real repos.
+Await mentor review of v0.1.0-rc2.
+After review passes: tag v0.1.0-rc2, then run live Agent Teams trial (Dogfood Phase 2).
+Only after live trial: decide v0.1.0 final.
 
 ## Decisions Made This Session
 - 4 roles only for the default team (no 8-role expansion yet)

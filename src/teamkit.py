@@ -575,6 +575,16 @@ def _print_spawn_prompt(
     prompt_text = f"""\
 You are starting a Claude Agent Team for this repository.
 
+---
+Repository context to fill in before starting:
+- Project type:
+- Main language/framework:
+- Test command:
+- Build/typecheck command:
+- Important directories:
+- Current task:
+---
+
 Your team is defined in .claude/agents/ and consists of:
 {agents_block}
 
@@ -583,8 +593,8 @@ Team process contract:
 
 Before starting any work:
 1. Read the process contract at {process_contract_path}
-2. Read CLAUDE.md if present
-3. Read docs/memory/status.md if present
+2. Read repository instructions if present: CLAUDE.md, AGENTS.md, README.md
+3. Inspect the repository structure before planning.
 
 To begin a work session, state the task and route it to the
 appropriate agent using the Agent Teams sub-agent feature.
@@ -593,7 +603,10 @@ Constraints:
 - team-reviewer must not modify implementation files
 - team-implementer must not approve their own work
 - All agents must produce evidence artifacts per the process contract
-- Never read or write ~/.claude/teams"""
+- RTK does not create or manage Claude Agent Teams runtime state
+- Do not read, write, or edit ~/.claude/teams
+- Use repo-local roles in .claude/agents/ only
+- No evidence, no pass. No review, no approval. No test output, no verified."""
 
     print(prompt_text)
     print(f"{'─' * 72}")

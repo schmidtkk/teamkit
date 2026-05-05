@@ -565,8 +565,18 @@ try:
     check("spawn-prompt mentions team-reviewer", "team-reviewer" in r.stdout)
     check("spawn-prompt mentions team-tester", "team-tester" in r.stdout)
     check("spawn-prompt mentions process contract", "TEAM_PROCESS.md" in r.stdout)
-    check("spawn-prompt does not mention ~/.claude/teams",
-          "~/.claude/teams" not in r.stdout or "Never" in r.stdout)
+    check("spawn-prompt does not mention docs/memory/status.md",
+          "docs/memory/status.md" not in r.stdout)
+    check("spawn-prompt mentions CLAUDE.md", "CLAUDE.md" in r.stdout)
+    check("spawn-prompt mentions AGENTS.md", "AGENTS.md" in r.stdout)
+    check("spawn-prompt mentions README.md", "README.md" in r.stdout)
+    check("spawn-prompt has repository context placeholder",
+          "Repository context to fill in" in r.stdout)
+    check("spawn-prompt has language/framework field",
+          "Main language/framework" in r.stdout)
+    check("spawn-prompt has test command field", "Test command" in r.stdout)
+    check("spawn-prompt does not claim ownership of ~/.claude/teams",
+          "~/.claude/teams" not in r.stdout or "Do not read" in r.stdout)
     check("spawn-prompt output is non-trivially long", len(r.stdout) > 200,
           f"only {len(r.stdout)} chars")
 finally:
