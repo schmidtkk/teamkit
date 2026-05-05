@@ -62,8 +62,20 @@ structure.
 - sha256 required and pattern-validated (^[0-9a-f]{64}$)
 
 ## Stage E — Minimal init / validate / spawn-prompt
-- First complete user loop
-- Must work end-to-end before anything else is added
+- `src/teamkit.py`: stdlib-only CLI, no external dependencies
+- `teamkit init default [--target-dir DIR] [--force]`
+  - copies templates/default/agents/*.md → .claude/agents/
+  - copies templates/default/process/*.md → .claude/teamkit/process/
+  - computes sha256 of each installed file
+  - writes .claude/teamkit/manifest.json conforming to manifest.schema.json
+- `teamkit validate [--target-dir DIR]`
+  - validates .claude/agents/team-*.md against agent-frontmatter.json schema
+  - exits 0 = all OK, 1 = errors found
+- `teamkit spawn-prompt [--target-dir DIR]`
+  - reads manifest and installed agent descriptions
+  - prints copy-pasteable Agent Teams launch prompt block
+- `tests/test_teamkit_cli.py`: 78 stdlib-only tests (subprocess-based)
+- `roadmap.md`: project roadmap overview
 
 ## Stage F — Diff / Upgrade / Uninstall Dry-Run
 - Maintenance flow, only after Stage E is validated

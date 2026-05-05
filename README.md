@@ -22,9 +22,35 @@ RTK solves the repeated work of:
 - Does not include a workflow executor, MCP server, or Web UI
 
 ## Current Status
-Stages A, B, C, C.5, C.6, and D complete.
+Stages A through E complete.
 Protocol docs, 4-role templates, process contract, template layout
-cleanup, and manifest v0 schema are done. No CLI commands implemented.
+cleanup, manifest v0 schema, and minimal CLI are all done.
+
+## Usage
+
+Run the RTK CLI with Python 3 — no dependencies to install:
+
+  # Install default team templates into this repo
+  python3 src/teamkit.py init default
+
+  # Validate installed agent templates
+  python3 src/teamkit.py validate
+
+  # Print copy-pasteable Agent Teams launch prompt
+  python3 src/teamkit.py spawn-prompt
+
+Use `--target-dir DIR` to target a directory other than the current one.
+Use `--force` with `init` to overwrite an existing installation.
+
+After `init default` the following files are created in the target repo:
+
+  .claude/agents/team-coordinator.md      — coordinator role
+  .claude/agents/team-implementer.md      — implementer role
+  .claude/agents/team-reviewer.md         — reviewer role
+  .claude/agents/team-tester.md           — tester role
+  .claude/teamkit/process/TEAM_PROCESS.md — 7-stage process contract
+  .claude/teamkit/manifest.json           — install manifest with sha256 hashes
+
 
 ## Process Contract and Hallucination Suppression
 
@@ -49,7 +75,7 @@ not execute workflow steps or run agents. Compliance is the
 responsibility of the agents following the contract.
 
 ## Current MVP Direction
-The first working loop will be:
+The first working loop is complete:
 
   teamkit init default
   teamkit validate
@@ -61,6 +87,7 @@ The first working loop will be:
   python3 tests/test_schema.py
   python3 tests/test_process.py
   python3 tests/test_manifest_schema.py
+  python3 tests/test_teamkit_cli.py
 
 ## Key Files
 
@@ -73,9 +100,11 @@ The first working loop will be:
   src/schema/manifest.schema.json              — manifest v0 schema
   src/validate.py                              — dependency-free agent validator
   src/validate_process.py                      — process evidence checker
+  src/teamkit.py                               — minimal CLI (init/validate/spawn-prompt)
   tests/test_schema.py                         — schema/validator tests
   tests/test_process.py                        — process evidence tests
   tests/test_manifest_schema.py                — manifest schema tests
+  tests/test_teamkit_cli.py                    — CLI integration tests (78 tests)
   docs/manifest-reference.md                  — manifest format reference
   templates/default/agents/team-coordinator.md — default coordinator template
   templates/default/agents/team-implementer.md — default implementer template

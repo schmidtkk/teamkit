@@ -1,11 +1,11 @@
 # RTK Project Memory
 
 ## Current Status
-Stages A, B, C, C.5, C.6, and D complete.
+Stages A through E complete.
 Protocol docs, memory docs, Issue #1 cleanup, 4-role default
 templates, process contract, evidence checker, template package
-layout cleanup, and manifest v0 schema are done.
-No CLI commands implemented.
+layout cleanup, manifest v0 schema, and minimal CLI are done.
+First complete user loop (init → validate → spawn-prompt) is working.
 
 ## Completed So Far
 - Research phase complete (docs/research/10-final-report.md)
@@ -46,17 +46,22 @@ No CLI commands implemented.
 - python3 src/validate.py --agents-dir templates/default/agents --all-files: all OK
 - python3 tests/test_process.py: 42 passed, 0 failed
 - python3 tests/test_manifest_schema.py: 62 passed, 0 failed
+- E: src/teamkit.py: stdlib-only CLI (init default, validate, spawn-prompt)
+- E: tests/test_teamkit_cli.py: 78 passed, 0 failed
+- E: roadmap.md: project roadmap overview created
+- E: README.md updated with Usage section and test commands
+- E: docs/product/plan-v2.md Stage E expanded with actual deliverables
+- python3 tests/test_teamkit_cli.py: 78 passed, 0 failed
 
 ## Current Allowed Scope
-The next stage is Stage E:
-- Implement minimal `teamkit init default` CLI
-- Implement minimal `teamkit validate` CLI
-- Implement `teamkit spawn-prompt`
-- First complete user loop: init → validate → spawn-prompt
+The next stage is Stage F:
+- Implement `teamkit diff --dry-run`: compare installed files against templates
+- Implement `teamkit upgrade --dry-run`: preview what would be upgraded
+- Implement `teamkit uninstall --dry-run`: preview what would be removed
+- Maintenance commands are safe to implement now that the init loop is validated
 
 ## Current Forbidden Scope
-- teamkit init / validate / spawn-prompt CLI
-- Diff / upgrade / uninstall implementation
+- Diff / upgrade / uninstall with --apply (write-mode) until dry-run is validated
 - 8-role template library expansion
 - Adapters, hooks, MCP, Web UI, worktrees
 - GitHub Issues, PR management, workflow executor
@@ -64,15 +69,12 @@ The next stage is Stage E:
 - Any reads or writes to ~/.claude/teams
 
 ## Next Recommended Task
-Stage E — minimal init / validate / spawn-prompt:
-- `teamkit init default`: copy templates/default/agents/* to .claude/agents/,
-  copy templates/default/process/* to .claude/teamkit/process/,
-  write .claude/teamkit/manifest.json
-- `teamkit validate`: run src/validate.py against .claude/agents/
-- `teamkit spawn-prompt`: print copy-pasteable Agent Teams launch prompt
-- Must work end-to-end before anything else is added
-
-Do not implement diff, upgrade, or uninstall in the same session.
+Stage F — maintenance dry-run commands:
+- `teamkit diff`: compare .claude/agents/* and .claude/teamkit/process/* against templates
+- `teamkit upgrade --dry-run`: show which files would be upgraded
+- `teamkit uninstall --dry-run`: show which files would be removed
+- Add tests for each dry-run command
+- Do NOT implement --apply mode in Stage F
 
 ## Decisions Made This Session
 - 4 roles only for the default team (no 8-role expansion yet)
@@ -84,6 +86,11 @@ Do not implement diff, upgrade, or uninstall in the same session.
 - Manifest tracks only installed files, not evidence artifacts or runtime state
 - sha256 required and pattern-validated in manifest schema
 - managedFiles must not be empty in a valid manifest
+- CLI is a single stdlib-only Python file (src/teamkit.py); no setup.py or pip needed
+- validate_process.py dynamically imported via importlib to avoid code duplication
+- init refuses second run without --force to prevent accidental overwrites
+- spawn-prompt never outputs ~/.claude/teams references (permanent boundary)
+- roadmap.md is a user-facing file, not a developer-internal document
 - plan-v2 stage order is fixed: templates → C.5 → C.6 → manifest → CLI → maintenance
 
 ## Test Status
@@ -91,3 +98,4 @@ Do not implement diff, upgrade, or uninstall in the same session.
   python3 src/validate.py --agents-dir templates/default/agents --all-files — 4 OK
   python3 tests/test_process.py — 42 passed, 0 failed
   python3 tests/test_manifest_schema.py — 62 passed, 0 failed
+  python3 tests/test_teamkit_cli.py — 78 passed, 0 failed

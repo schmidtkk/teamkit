@@ -1,0 +1,375 @@
+#!/usr/bin/env python3
+"""
+Tests for Stage E — Minimal CLI (init, validate, spawn-prompt)
+
+Run with:
+  python3 tests/test_teamkit_cli.py
+
+No external dependencies — stdlib only.
+Exit code: 0 = all pass, 1 = failures found.
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+# ---------------------------------------------------------------------------
+# Project root and CLI path
+# ---------------------------------------------------------------------------
+
+ROOT = Path(__file__).parent.parent
+CLI = ROOT / "src" / "teamkit.py"
+TEMPLATES_AGENTS = ROOT / "templates" / "default" / "agents"
+TEMPLATES_PROCESS = ROOT / "templates" / "default" / "process"
+
+# ---------------------------------------------------------------------------
+# Minimal test harness (same style as other test files)
+# ---------------------------------------------------------------------------
+
+PASSED = 0
+FAILED = 0
+
+
+def section(name: str) -> None:
+    print(f"\n{name}:")
+
+
+def ok(name: str) -> None:
+    global PASSED
+    PASSED += 1
+    print(f"  PASS  {name}")
+
+
+def fail(name: str, detail: str = "") -> None:
+    global FAILED
+    FAILED += 1
+    msg = f"  FAIL  {name}"
+    if detail:
+        msg += f"\n        {detail}"
+    print(msg)
+
+
+def check(name: str, condition: bool, detail: str = "") -> None:
+    if condition:
+        ok(name)
+    else:
+        fail(name, detail)
+
+
+def run(args: list[str], cwd: str | None = None) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [sys.executable, str(CLI)] + args,
+        capture_output=True,
+        text=True,
+        cwd=cwd,
+    )
+
+
+def make_temp_dir() -> Path:
+    return Path(tempfile.mkdtemp())
+
+
+def cleanup(d: Path) -> None:
+    import shutil
+    shutil.rmtree(d, ignore_errors=True)
+
+
+# ---------------------------------------------------------------------------
+# File existence
+# ---------------------------------------------------------------------------
+
+section("File existence")
+
+check("src/teamkit.py exists", CLI.exists())
+check("templates/default/agents/ exists", TEMPLATES_AGENTS.is_dir())
+check("templates/default/process/ exists", TEMPLATES_PROCESS.is_dir())
+check("templates/default/agents has 4 team-*.md files",
+      len(list(TEMPLATES_AGENTS.glob("team-*.md"))) == 4,
+      f"found: {[f.name for f in TEMPLATES_AGENTS.glob('team-*.md')]}")
+
+# ---------------------------------------------------------------------------
+# CLI --help and no-command behavior
+# ---------------------------------------------------------------------------
+
+section("CLI help")
+
+r = run(["--help"])
+check("--help exits 0", r.returncode == 0, f"exit={r.returncode}")
+check("--help mentions init", "init" in r.stdout)
+check("--help mentions validate", "validate" in r.stdout)
+check("--help mentions spawn-prompt", "spawn-prompt" in r.stdout)
+check("--help output does not mention ~/.claude/teams",
+      "~/.claude/teams" not in r.stdout or "never" in r.stdout.lower())
+
+r = run([])
+check("no command exits 0 (prints help)", r.returncode == 0)
+
+# ---------------------------------------------------------------------------
+# init default — basic success
+# ---------------------------------------------------------------------------
+
+section("init default — basic install")
+
+d = make_temp_dir()
+try:
+    r = run(["init", "default"], cwd=str(d))
+    check("init exits 0", r.returncode == 0, r.stderr)
+    check("init mentions team-coordinator", "team-coordinator.md" in r.stdout)
+    check("init mentions TEAM_PROCESS.md", "TEAM_PROCESS.md" in r.stdout)
+    check("init mentions manifest", "manifest.json" in r.stdout)
+
+    # Verify installed files
+    agents_dir = d / ".claude" / "agents"
+    process_dir = d / ".claude" / "teamkit" / "process"
+    manifest_path = d / ".claude" / "teamkit" / "manifest.json"
+
+    check(".claude/agents/ created", agents_dir.is_dir())
+    check(".claude/teamkit/process/ created", process_dir.is_dir())
+    check(".claude/teamkit/manifest.json created", manifest_path.exists())
+
+    check("team-coordinator.md installed", (agents_dir / "team-coordinator.md").exists())
+    check("team-implementer.md installed", (agents_dir / "team-implementer.md").exists())
+    check("team-reviewer.md installed", (agents_dir / "team-reviewer.md").exists())
+    check("team-tester.md installed", (agents_dir / "team-tester.md").exists())
+    check("TEAM_PROCESS.md installed", (process_dir / "TEAM_PROCESS.md").exists())
+
+    # Verify content of installed agents matches source templates
+    for name in ("team-coordinator.md", "team-implementer.md",
+                 "team-reviewer.md", "team-tester.md"):
+        src_content = (TEMPLATES_AGENTS / name).read_text(encoding="utf-8")
+        dst_content = (agents_dir / name).read_text(encoding="utf-8")
+        check(f"{name} content matches source template", src_content == dst_content)
+
+finally:
+    cleanup(d)
+
+# ---------------------------------------------------------------------------
+# init default — manifest structure
+# ---------------------------------------------------------------------------
+
+section("init default — manifest structure")
+
+d = make_temp_dir()
+try:
+    run(["init", "default"], cwd=str(d))
+    manifest_path = d / ".claude" / "teamkit" / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+
+    check("manifest has schemaVersion", "schemaVersion" in manifest)
+    check("manifest schemaVersion is 1.0.0", manifest.get("schemaVersion") == "1.0.0")
+    check("manifest has rtkVersion", "rtkVersion" in manifest)
+    check("manifest has template.name", manifest.get("template", {}).get("name") == "default")
+    check("manifest has template.version", "version" in manifest.get("template", {}))
+    check("manifest has installedAt", "installedAt" in manifest)
+    check("manifest has managedFiles", isinstance(manifest.get("managedFiles"), list))
+
+    mf = manifest.get("managedFiles", [])
+    check("manifest has 5 managedFiles", len(mf) == 5, f"got {len(mf)}")
+
+    # All required fields present in each managed file
+    required = {"path", "kind", "sourceTemplate", "templateVersion", "sha256", "installedAt"}
+    for entry in mf:
+        missing = required - set(entry.keys())
+        check(
+            f"managedFile {entry.get('path','?')} has all required fields",
+            not missing,
+            f"missing: {missing}",
+        )
+
+    # sha256 pattern
+    import re
+    sha256_re = re.compile(r"^[0-9a-f]{64}$")
+    for entry in mf:
+        sha = entry.get("sha256", "")
+        check(
+            f"managedFile {Path(entry.get('path','?')).name} sha256 is valid",
+            bool(sha256_re.match(sha)),
+            f"sha256={sha!r}",
+        )
+
+    # kinds
+    kinds = {e["kind"] for e in mf}
+    check("manifest contains agent-template kind", "agent-template" in kinds)
+    check("manifest contains process-contract kind", "process-contract" in kinds)
+
+    # SHA-256 correctness — verify installed file matches recorded sha256
+    import hashlib
+    for entry in mf:
+        installed = d / entry["path"]
+        if installed.exists():
+            actual = hashlib.sha256(installed.read_bytes()).hexdigest()
+            check(
+                f"sha256 matches installed content for {Path(entry['path']).name}",
+                actual == entry["sha256"],
+                f"expected {entry['sha256']}, got {actual}",
+            )
+
+finally:
+    cleanup(d)
+
+# ---------------------------------------------------------------------------
+# init default — --force flag
+# ---------------------------------------------------------------------------
+
+section("init default — --force flag")
+
+d = make_temp_dir()
+try:
+    run(["init", "default"], cwd=str(d))
+    # Second init without --force should fail
+    r = run(["init", "default"], cwd=str(d))
+    check("second init without --force fails", r.returncode != 0,
+          "expected non-zero exit code")
+    check("second init error mentions --force", "--force" in r.stderr)
+
+    # Second init with --force should succeed
+    r = run(["init", "default", "--force"], cwd=str(d))
+    check("second init with --force exits 0", r.returncode == 0, r.stderr)
+
+finally:
+    cleanup(d)
+
+# ---------------------------------------------------------------------------
+# init — unknown template
+# ---------------------------------------------------------------------------
+
+section("init — unknown template name")
+
+d = make_temp_dir()
+try:
+    r = run(["init", "enterprise"], cwd=str(d))
+    check("init unknown template exits non-zero", r.returncode != 0)
+    check("init unknown template reports error", "enterprise" in r.stderr)
+finally:
+    cleanup(d)
+
+# ---------------------------------------------------------------------------
+# validate — installed templates pass
+# ---------------------------------------------------------------------------
+
+section("validate — installed templates pass")
+
+d = make_temp_dir()
+try:
+    run(["init", "default"], cwd=str(d))
+    r = run(["validate"], cwd=str(d))
+    check("validate exits 0 after clean init", r.returncode == 0, r.stdout + r.stderr)
+    check("validate reports 4 OK files", r.stdout.count("OK") == 4,
+          f"stdout: {r.stdout}")
+    check("validate shows team-coordinator.md", "team-coordinator.md" in r.stdout)
+    check("validate shows team-reviewer.md", "team-reviewer.md" in r.stdout)
+finally:
+    cleanup(d)
+
+# ---------------------------------------------------------------------------
+# validate — corrupted frontmatter fails
+# ---------------------------------------------------------------------------
+
+section("validate — corrupted frontmatter detected")
+
+d = make_temp_dir()
+try:
+    run(["init", "default"], cwd=str(d))
+    # Corrupt one file by stripping the frontmatter
+    bad_file = d / ".claude" / "agents" / "team-coordinator.md"
+    bad_file.write_text("# No frontmatter here\nJust body text.", encoding="utf-8")
+    r = run(["validate"], cwd=str(d))
+    check("validate exits 1 with corrupted file", r.returncode == 1,
+          f"exit={r.returncode}")
+    check("validate reports ERROR for corrupted file",
+          "ERROR" in r.stdout or "error" in r.stdout.lower())
+finally:
+    cleanup(d)
+
+# ---------------------------------------------------------------------------
+# validate — no installation
+# ---------------------------------------------------------------------------
+
+section("validate — no installation")
+
+d = make_temp_dir()
+try:
+    r = run(["validate"], cwd=str(d))
+    check("validate exits 1 when not initialized", r.returncode == 1,
+          f"exit={r.returncode}\nstderr={r.stderr}")
+    check("validate mentions init when not initialized",
+          "init" in r.stderr.lower())
+finally:
+    cleanup(d)
+
+# ---------------------------------------------------------------------------
+# spawn-prompt — after init
+# ---------------------------------------------------------------------------
+
+section("spawn-prompt — after init")
+
+d = make_temp_dir()
+try:
+    run(["init", "default"], cwd=str(d))
+    r = run(["spawn-prompt"], cwd=str(d))
+    check("spawn-prompt exits 0", r.returncode == 0, r.stderr)
+    check("spawn-prompt mentions team-coordinator", "team-coordinator" in r.stdout)
+    check("spawn-prompt mentions team-implementer", "team-implementer" in r.stdout)
+    check("spawn-prompt mentions team-reviewer", "team-reviewer" in r.stdout)
+    check("spawn-prompt mentions team-tester", "team-tester" in r.stdout)
+    check("spawn-prompt mentions process contract", "TEAM_PROCESS.md" in r.stdout)
+    check("spawn-prompt does not mention ~/.claude/teams",
+          "~/.claude/teams" not in r.stdout or "Never" in r.stdout)
+    check("spawn-prompt output is non-trivially long", len(r.stdout) > 200,
+          f"only {len(r.stdout)} chars")
+finally:
+    cleanup(d)
+
+# ---------------------------------------------------------------------------
+# spawn-prompt — no installation
+# ---------------------------------------------------------------------------
+
+section("spawn-prompt — no installation")
+
+d = make_temp_dir()
+try:
+    r = run(["spawn-prompt"], cwd=str(d))
+    check("spawn-prompt exits 1 when not initialized", r.returncode == 1,
+          f"exit={r.returncode}")
+    check("spawn-prompt mentions init when not initialized",
+          "init" in r.stderr.lower())
+finally:
+    cleanup(d)
+
+# ---------------------------------------------------------------------------
+# --target-dir flag
+# ---------------------------------------------------------------------------
+
+section("--target-dir flag")
+
+outer = make_temp_dir()
+inner = outer / "my-repo"
+inner.mkdir()
+try:
+    # Run from outer dir, targeting inner dir
+    r = run(["--target-dir", str(inner), "init", "default"])
+    check("--target-dir init exits 0", r.returncode == 0, r.stderr)
+    check("--target-dir creates files in target",
+          (inner / ".claude" / "agents" / "team-coordinator.md").exists())
+
+    r = run(["--target-dir", str(inner), "validate"])
+    check("--target-dir validate exits 0", r.returncode == 0, r.stdout + r.stderr)
+
+    r = run(["--target-dir", str(inner), "spawn-prompt"])
+    check("--target-dir spawn-prompt exits 0", r.returncode == 0, r.stderr)
+finally:
+    cleanup(outer)
+
+# ---------------------------------------------------------------------------
+# Summary
+# ---------------------------------------------------------------------------
+
+print(f"\n{'='*50}")
+print(f"Results: {PASSED} passed, {FAILED} failed")
+print(f"{'='*50}")
+
+sys.exit(0 if FAILED == 0 else 1)
