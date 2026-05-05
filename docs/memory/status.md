@@ -1,18 +1,25 @@
 # RTK Project Memory
 
 ## Current Status
-v0.2.0-alpha1: uninstall --apply IMPLEMENTED, 48 tests passing.
-Awaiting mentor review of implementation.
+v0.2.0-alpha1: uninstall --apply IMPLEMENTED + MENTOR BLOCKERS FIXED.
+65 tests passing, all test suites green.
+Fixes committed, awaiting mentor re-review.
+
+Mentor review round 1: REQUEST CHANGES — 3 blockers found:
+  1. Path traversal in _uninstall_apply (fixed: _safe_target_path helper)
+  2. Backup overwrite (fixed: timestamped names + overwrite refusal)
+  3. Partial deletion (fixed: preserve manifest, exit 1 on failure)
 
 v0.1.1 validation trial PASSED. Mentor approved uninstall --apply plan.
 v0.1.1 tagged (ae43e76), pushed to review-origin.
 
 v0.2.0-alpha1 changes:
-- src/teamkit.py: _uninstall_apply() function with safety model
-- src/teamkit.py: cmd_uninstall() routes --apply to _uninstall_apply()
-- src/teamkit.py: build_parser() updated with --apply, --yes, --backup flags
-- tests/test_teamkit_uninstall_apply.py: 48 tests, all passing
-- CHANGELOG.md: v0.2.0-alpha1 Unreleased section added
+- src/teamkit.py: _safe_target_path() shared helper for path validation
+- src/teamkit.py: validate refactored to use _safe_target_path()
+- src/teamkit.py: _uninstall_apply() with path safety, backup overwrite protection, partial failure handling
+- src/teamkit.py: cmd_uninstall() dry-run reports unsafe paths
+- tests/test_teamkit_uninstall_apply.py: 65 tests (was 48), all passing
+- CHANGELOG.md: v0.2.0-alpha1 updated with blocker fixes
 - docs/memory/status.md: updated
 
 ## Completed So Far
@@ -104,8 +111,8 @@ v0.2.0-alpha1 changes:
 - v0.1.1: dogfood-summary.md and live-trial-checklist.md created
 
 ## Current Allowed Scope
-uninstall --apply: COMPLETE (v0.2.0-alpha1)
-Next: mentor review → tag v0.2.0-alpha1 → upgrade --apply (if mentor approves)
+uninstall --apply: COMPLETE + BLOCKER FIXES (v0.2.0-alpha1)
+Next: mentor re-review → tag v0.2.0-alpha1 → upgrade --apply
 
 ## Current Forbidden Scope
 - upgrade --apply (not yet, after uninstall --apply is validated)
@@ -118,12 +125,22 @@ Next: mentor review → tag v0.2.0-alpha1 → upgrade --apply (if mentor approve
 - CI integration
 
 ## Next Recommended Task
-Send implementation report to mentor. If approved:
+Send blocker-fix report to mentor. If approved:
 - Tag v0.2.0-alpha1
 - Implement safe upgrade --apply
 - Then packaging
 
 ## Decisions Made This Session
+- _safe_target_path() is the shared path validation helper (rejects absolute, '..',
+  and path-traversal). Used in validate, uninstall --apply, and uninstall --dry-run.
+- Backup naming changed from .rtk-backup to .rtk-backup.YYYYMMDDTHHMMSS to prevent
+  silent overwrite of existing backups
+- Partial deletion: if any managed file cannot be removed, manifest is preserved and
+  exit code is 1 (allows recovery/retry)
+- Unreadable files (PermissionError on sha256 read) are caught at scan phase and
+  refused before any deletion occurs
+- dry-run now exits 1 and reports unsafe paths (no files modified)
+- 5 new tests covering all 3 mentor-identified blockers
 - uninstall --apply uses 3-tier safety: local-edit refusal, confirmation prompt, --backup mode
 - Confirmation uses stdin input() — empty/EOF/'n' = abort with exit 0
 - No isatty() check — allows piped stdin for testing; non-interactive callers must use --yes

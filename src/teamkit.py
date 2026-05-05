@@ -79,6 +79,30 @@ def _now_iso() -> str:
     return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _safe_target_path(target: Path, rel: str) -> "Path | None":
+    """Validate that *rel* is a safe relative path inside *target*.
+
+    Returns the resolved absolute path if safe, or None if:
+      - rel is not a string or is empty
+      - rel is absolute
+      - rel contains '..' components
+      - rel resolves outside target (path traversal)
+    """
+    if not isinstance(rel, str) or not rel:
+        return None
+    p = Path(rel)
+    if p.is_absolute():
+        return None
+    if ".." in p.parts:
+        return None
+    try:
+        resolved = (target / p).resolve()
+        resolved.relative_to(target.resolve())
+        return resolved
+    except (ValueError, OSError):
+        return None
+
+
 # ---------------------------------------------------------------------------
 # Reuse validate.py logic (import the module at runtime to avoid duplication)
 # ---------------------------------------------------------------------------
@@ -402,23 +426,13 @@ def cmd_validate(args: argparse.Namespace) -> int:
             )
             continue
 
-        # Path safety: reject absolute paths
-        if Path(rel).is_absolute():
-            _err(f"manifest.json {entry_label} 'path' must be relative, got: {rel!r}")
-            continue
-
-        # Path safety: reject '..' components
-        if ".." in Path(rel).parts:
-            _err(f"manifest.json {entry_label} 'path' must not contain '..': {rel!r}")
-            continue
-
-        # Path safety: resolved path must stay inside target
-        try:
-            installed = (target / rel).resolve()
-            installed.relative_to(target)
-        except ValueError:
+        # Path safety: validate with shared helper
+        installed = _safe_target_path(target, rel)
+        if installed is None:
             _err(
-                f"manifest.json {entry_label} 'path' resolves outside target directory: {rel!r}"
+                f"manifest.json {entry_label} has unsafe 'path': {rel!r}\n"
+                f"             (must be a relative path inside the target directory, "
+                f"no '..' or absolute paths)"
             )
             continue
 
@@ -830,20 +844,60 @@ def _uninstall_apply(
     to_remove: list[str] = []
     locally_modified: list[str] = []
     already_gone: list[str] = []
+    unsafe_paths: list[str] = []
+    failed_removals: list[str] = []
 
     for entry in managed:
         rel = entry.get("path", "")
-        installed = target / rel
+        installed = _safe_target_path(target, rel)
+        if installed is None:
+            unsafe_paths.append(rel)
+            continue
+
         recorded_sha = entry.get("sha256", "")
 
         if not installed.exists():
             already_gone.append(rel)
             continue
 
-        actual_sha = _sha256(installed)
+        try:
+            actual_sha = _sha256(installed)
+        except OSError:
+            # File exists but unreadable (e.g. chmod 0) — treat as failure
+            failed_removals.append(rel)
+            continue
         if actual_sha != recorded_sha:
             locally_modified.append(rel)
         to_remove.append(rel)
+
+    # --- Unsafe path refusal ---
+    if unsafe_paths:
+        print(
+            "ERROR  Manifest contains unsafe paths (aborted, no files removed):",
+            file=sys.stderr,
+        )
+        for p in sorted(unsafe_paths):
+            print(f"  {p}", file=sys.stderr)
+        print(
+            "\nRefusing to process manifest with path-traversal or absolute entries.\n"
+            "Validate your installation with 'teamkit validate' first.",
+            file=sys.stderr,
+        )
+        return 1
+
+    # --- Unreadable file refusal ---
+    if failed_removals:
+        print(
+            "ERROR  The following managed files could not be read (aborted):",
+            file=sys.stderr,
+        )
+        for p in sorted(failed_removals):
+            print(f"  {p}", file=sys.stderr)
+        print(
+            "\nFix file permissions and retry.",
+            file=sys.stderr,
+        )
+        return 1
 
     if not to_remove and not already_gone:
         print("No managed files found on disk. Nothing to uninstall.")
@@ -889,11 +943,31 @@ def _uninstall_apply(
     backup_count = 0
     if backup and locally_modified:
         for rel in sorted(locally_modified):
-            installed = target / rel
-            backup_path = Path(str(installed) + ".rtk-backup")
+            installed = _safe_target_path(target, rel)
+            if installed is None:
+                # Already validated above, but defensive check
+                print(f"ERROR  Skipping unsafe backup path: {rel}", file=sys.stderr)
+                continue
+            # Use unique backup name to avoid overwriting existing backups
+            timestamp = datetime.datetime.now().strftime("%Y%m%dT%H%M%S")
+            backup_name = f"{rel}.rtk-backup.{timestamp}"
+            backup_path = target / backup_name
+            # If even the timestamped name exists, refuse
+            if backup_path.exists():
+                print(
+                    f"ERROR  Backup already exists: {backup_name}",
+                    file=sys.stderr,
+                )
+                print(
+                    "Refusing to overwrite existing backup. "
+                    "Remove it manually and retry.",
+                    file=sys.stderr,
+                )
+                return 1
             try:
+                backup_path.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(installed, backup_path)
-                print(f"Backed up {rel} -> {rel}.rtk-backup")
+                print(f"Backed up {rel} -> {backup_name}")
                 backup_count += 1
             except OSError as e:
                 print(f"ERROR  Failed to back up {rel}: {e}", file=sys.stderr)
@@ -901,14 +975,32 @@ def _uninstall_apply(
 
     # --- Remove files ---
     removed_count = 0
+    failed_removals: list[str] = []
     for rel in sorted(to_remove):
-        installed = target / rel
+        installed = _safe_target_path(target, rel)
+        if installed is None:
+            # Already validated above, but defensive check
+            print(f"WARNING  Skipping unsafe path during removal: {rel}", file=sys.stderr)
+            failed_removals.append(rel)
+            continue
         try:
             installed.unlink()
             print(f"Removing {rel}")
             removed_count += 1
         except OSError as e:
             print(f"WARNING  Failed to remove {rel}: {e}", file=sys.stderr)
+            failed_removals.append(rel)
+
+    # --- If any removal failed, keep manifest and report ---
+    if failed_removals:
+        print(
+            f"\nERROR  {len(failed_removals)} file(s) could not be removed. "
+            f"Manifest preserved for recovery.",
+            file=sys.stderr,
+        )
+        for rel in sorted(failed_removals):
+            print(f"  {rel}", file=sys.stderr)
+        return 1
 
     # --- Remove manifest ---
     try:
@@ -1006,10 +1098,14 @@ def cmd_uninstall(args: argparse.Namespace) -> int:
     to_remove: list[str] = []
     locally_modified: list[str] = []
     already_gone: list[str] = []
+    unsafe_paths: list[str] = []
 
     for entry in managed:
         rel = entry.get("path", "")
-        installed = target / rel
+        installed = _safe_target_path(target, rel)
+        if installed is None:
+            unsafe_paths.append(rel)
+            continue
         recorded_sha = entry.get("sha256", "")
 
         if not installed.exists():
@@ -1020,6 +1116,16 @@ def cmd_uninstall(args: argparse.Namespace) -> int:
         if actual_sha != recorded_sha:
             locally_modified.append(rel)
         to_remove.append(rel)
+
+    # --- Report unsafe paths ---
+    if unsafe_paths:
+        print(
+            "[dry-run] WARNING  Manifest contains unsafe paths "
+            "(apply would be refused):",
+            file=sys.stderr,
+        )
+        for p in sorted(unsafe_paths):
+            print(f"  UNSAFE  {p}", file=sys.stderr)
 
     dirs_to_prune = {
         str((target / ".claude" / "agents").relative_to(target)),
@@ -1046,6 +1152,17 @@ def cmd_uninstall(args: argparse.Namespace) -> int:
         print(
             f"\nWARNING  {len(locally_modified)} file(s) have local modifications and would be lost."
         )
+
+    if unsafe_paths:
+        print(
+            f"\n[dry-run] {len(unsafe_paths)} unsafe path(s) detected. "
+            f"Apply would be refused until manifest is fixed.",
+            file=sys.stderr,
+        )
+        # Exit 1 to signal manifest issues (but don't modify anything)
+        print(f"\n[dry-run] {len(to_remove)} file(s) would be removed.")
+        print("This was a dry-run. No files were modified.")
+        return 1
 
     print(f"\n[dry-run] {len(to_remove)} file(s) would be removed.")
     print("This was a dry-run. No files were modified.")

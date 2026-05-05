@@ -11,21 +11,35 @@ All notable changes to Repo Team Kit are documented here.
   - Local-edit refusal: refuses if any managed file's sha256 has changed
     since install (unless `--backup`)
   - `--yes` flag skips confirmation prompt for scripted use
-  - `--backup` flag creates `.rtk-backup` copies of modified files before
-    removal
+  - `--backup` flag creates timestamped `.rtk-backup.YYYYMMDDTHHMMSS` copies
+    of modified files before removal (refuses if backup already exists)
   - Confirmation prompt required by default when stdin is available
   - Managed-file-only deletion — never removes unmanaged files in `.claude/`
   - Empty RTK-owned directory cleanup (`.claude/agents/`,
     `.claude/teamkit/`, `.claude/` only if RTK-only)
   - Never touches `~/.claude/teams`
+  - Path traversal protection via `_safe_target_path()` — rejects absolute
+    paths, `..` components, and paths resolving outside the target directory
+  - Partial deletion failure: preserves manifest if any file cannot be
+    removed; exits 1 with diagnostic listing
+
+### Changed
+
+- **`validate` command**: path safety checks now use the shared
+  `_safe_target_path()` helper (consistent with uninstall)
+- **`uninstall --dry-run`**: now reports unsafe manifest paths and exits 1
+  if any are found (no files modified)
+- **Backup naming**: changed from `<file>.rtk-backup` to
+  `<file>.rtk-backup.YYYYMMDDTHHMMSS` to prevent overwrite of existing
+  backups
 
 ### Tests
 
-- 48 new tests in `tests/test_teamkit_uninstall_apply.py`:
+- 65 tests in `tests/test_teamkit_uninstall_apply.py` (17 new):
   - Clean install removal with `--yes`
   - Confirmation prompt abort (`n`) and proceed (`y`)
   - Local-edit refusal (exit 1)
-  - `--backup` creates backup then removes
+  - `--backup` creates timestamped backup then removes
   - Unmanaged file preservation
   - Empty directory pruning
   - Non-RTK file preservation in `.claude/`
@@ -35,6 +49,12 @@ All notable changes to Repo Team Kit are documented here.
   - Combined `--apply --yes --backup`
   - Empty stdin abort
   - `~/.claude/teams` safety boundary
+  - **Blocker 1a**: `../outside.txt` path traversal rejected, outside file
+    preserved
+  - **Blocker 1b**: absolute path `/tmp/file` rejected
+  - **Blocker 2**: `--backup` refuses when backup already exists
+  - **Blocker 3**: manifest preserved on partial failure (unreadable file)
+  - **Dry-run unsafe**: reports unsafe paths, exits 1, no files modified
 
 ## [Unreleased] — v0.1.1
 

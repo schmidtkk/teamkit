@@ -90,6 +90,12 @@ def count_files(d: Path) -> int:
     return sum(1 for _ in d.rglob("*") if _.is_file())
 
 
+def _sha256_file(p: Path) -> str:
+    """Compute sha256 of a file (for test fixture creation)."""
+    import hashlib
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
 # ===================================================================
 # Helper (must be defined before tests)
 # ===================================================================
@@ -221,10 +227,12 @@ try:
     check("reports files removed", "file(s) removed" in r.stdout,
           f"stdout: {r.stdout}")
 
-    # Backup file should exist
-    backup_path = Path(str(target_file) + ".rtk-backup")
-    check("backup file created", backup_path.exists(),
-          f"backup_path={backup_path}")
+    # Backup file should exist (now uses timestamp: .rtk-backup.YYYYMMDDTHHMMSS)
+    import glob as _glob
+    backup_pattern = str(target_file) + ".rtk-backup.*"
+    backup_files = _glob.glob(backup_pattern)
+    check("backup file created", len(backup_files) > 0,
+          f"pattern={backup_pattern}, found={backup_files}")
 
     # Original should be gone
     check("original file removed", not target_file.exists())
@@ -445,6 +453,169 @@ try:
     check("no mention of ~/.claude/teams in output",
           "~/.claude/teams" not in r.stdout and "~/.claude/teams" not in r.stderr,
           f"stdout or stderr mentions teams")
+finally:
+    cleanup(d)
+
+
+# ===================================================================
+# Test 16 (Blocker 1a): uninstall --apply rejects path traversal "../outside.txt"
+# ===================================================================
+
+section("uninstall --apply rejects path traversal")
+
+d = make_temp_dir()
+try:
+    init_dir(d)
+    # Create an "outside" file that should NOT be deleted
+    outside = d.parent / "rtk-outside-test-file.txt"
+    outside.write_text("should not be deleted", encoding="utf-8")
+
+    # Tamper with manifest to include a path-traversal entry
+    mf = d / ".claude" / "teamkit" / "manifest.json"
+    data = json.loads(mf.read_text(encoding="utf-8"))
+    data["managedFiles"].append({
+        "path": "../rtk-outside-test-file.txt",
+        "sha256": _sha256_file(outside),
+        "kind": "agent",
+    })
+    mf.write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+    r = run(["uninstall", "--apply", "--yes"], cwd=str(d))
+    check("exits 1 (refused)", r.returncode == 1,
+          f"exit={r.returncode}\nstderr={r.stderr}")
+    check("reports unsafe path", "unsafe" in r.stderr.lower(),
+          f"stderr: {r.stderr}")
+    check("outside file NOT deleted", outside.exists(),
+          f"outside={outside}")
+    check("manifest still exists (preserved)", mf.exists())
+finally:
+    if outside.exists():
+        outside.unlink()
+    cleanup(d)
+
+
+# ===================================================================
+# Test 17 (Blocker 1b): uninstall --apply rejects absolute path
+# ===================================================================
+
+section("uninstall --apply rejects absolute path")
+
+d = make_temp_dir()
+try:
+    init_dir(d)
+    mf = d / ".claude" / "teamkit" / "manifest.json"
+    data = json.loads(mf.read_text(encoding="utf-8"))
+    data["managedFiles"].append({
+        "path": "/tmp/should-not-exist.txt",
+        "sha256": "abc123",
+        "kind": "agent",
+    })
+    mf.write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+    r = run(["uninstall", "--apply", "--yes"], cwd=str(d))
+    check("exits 1 (refused)", r.returncode == 1,
+          f"exit={r.returncode}\nstderr={r.stderr}")
+    check("reports unsafe path", "unsafe" in r.stderr.lower(),
+          f"stderr: {r.stderr}")
+    check("manifest still exists (preserved)", mf.exists())
+finally:
+    cleanup(d)
+
+
+# ===================================================================
+# Test 18 (Blocker 2): uninstall --apply --backup refuses when backup exists
+# ===================================================================
+
+section("uninstall --apply --backup refuses existing backup")
+
+d = make_temp_dir()
+try:
+    init_dir(d)
+    # Modify a managed file to trigger backup
+    target_file = d / ".claude" / "agents" / "team-coordinator.md"
+    original = target_file.read_text(encoding="utf-8")
+    target_file.write_text(original + "\n# local edit\n", encoding="utf-8")
+
+    # Pre-create a backup file with the timestamped pattern
+    import datetime as _dt
+    ts = _dt.datetime.now().strftime("%Y%m%dT%H%M%S")
+    backup_name = f"team-coordinator.md.rtk-backup.{ts}"
+    existing_backup = d / ".claude" / "agents" / backup_name
+    existing_backup.parent.mkdir(parents=True, exist_ok=True)
+    existing_backup.write_text("existing backup", encoding="utf-8")
+
+    r = run(["uninstall", "--apply", "--backup", "--yes"], cwd=str(d))
+    check("exits 1 (refused)", r.returncode == 1,
+          f"exit={r.returncode}\nstderr={r.stderr}")
+    check("reports backup exists", "backup already exists" in r.stderr.lower(),
+          f"stderr: {r.stderr}")
+    check("original file NOT removed", target_file.exists())
+finally:
+    cleanup(d)
+
+
+# ===================================================================
+# Test 19 (Blocker 3): uninstall --apply preserves manifest on partial failure
+# ===================================================================
+
+section("uninstall --apply preserves manifest on partial failure")
+
+d = make_temp_dir()
+try:
+    init_dir(d)
+    # Make one managed file unreadable/unremovable (chmod 0)
+    # Pick a file to protect
+    protected = d / ".claude" / "agents" / "team-reviewer.md"
+    if os.name != "nt":  # chmod doesn't work on Windows
+        protected.chmod(0o000)
+
+        r = run(["uninstall", "--apply", "--yes"], cwd=str(d))
+        check("exits 1 (partial failure)", r.returncode == 1,
+              f"exit={r.returncode}\nstderr={r.stderr}")
+        check("reports file(s) could not be read",
+              "could not be read" in r.stderr,
+              f"stderr: {r.stderr}")
+
+        mf = d / ".claude" / "teamkit" / "manifest.json"
+        check("manifest preserved", mf.exists())
+    else:
+        # On Windows, skip this test
+        check("skipped on Windows", True)
+finally:
+    if os.name != "nt":
+        try:
+            protected.chmod(0o644)
+        except Exception:
+            pass
+    cleanup(d)
+
+
+# ===================================================================
+# Test 20 (Blocker dry-run): dry-run reports unsafe paths without deleting
+# ===================================================================
+
+section("dry-run reports unsafe paths without deleting")
+
+d = make_temp_dir()
+try:
+    init_dir(d)
+    mf = d / ".claude" / "teamkit" / "manifest.json"
+    data = json.loads(mf.read_text(encoding="utf-8"))
+    data["managedFiles"].append({
+        "path": "../../etc/passwd",
+        "sha256": "abc123",
+        "kind": "agent",
+    })
+    mf.write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+    r = run(["uninstall", "--dry-run"], cwd=str(d))
+    check("exits 1 (reports unsafe)", r.returncode == 1,
+          f"exit={r.returncode}\nstderr={r.stderr}")
+    check("reports unsafe path in stderr", "unsafe" in r.stderr.lower(),
+          f"stderr: {r.stderr}")
+    check("still says dry-run", "dry-run" in r.stdout.lower(),
+          f"stdout: {r.stdout}")
+    check("manifest NOT deleted", mf.exists())
 finally:
     cleanup(d)
 
