@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rtk:team-config/v1",
+  "title": "RTK Team Configuration (V0)",
+  "description": "Repo-local explicit team composition and protocol configuration. Stored at .claude/teamkit/team.config.json. Connects role prompts (.claude/agents/), process contract (.claude/teamkit/process/), hook registry (.claude/teamkit/hooks.json), and run-bundle protocol. Does NOT replace any of those files. Validated by src/validate_team_config.py.",
+  "type": "object",
+  "required": ["version", "team", "members", "cards", "evidence", "gates"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "type": "string",
+      "enum": ["v0"],
+      "description": "Team config schema version. Only 'v0' is recognised."
+    },
+    "team": {
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "description": { "type": "string" }
+      }
+    },
+    "members": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/member" }
+    },
+    "cards": {
+      "type": "object",
+      "required": ["required"],
+      "additionalProperties": false,
+      "properties": {
+        "required": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/cardName" },
+          "uniqueItems": true
+        },
+        "strict": { "type": "boolean" }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "required": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "allowUnverifiedNotes": { "type": "boolean" }
+      }
+    },
+    "gates": {
+      "type": "object",
+      "description": "Map from a gate id to its strictness ('fail', 'warn', or 'skip').",
+      "additionalProperties": {
+        "type": "string",
+        "enum": ["fail", "warn", "skip"]
+      }
+    },
+    "heartbeat": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "coordinatorRole": { "type": "string", "minLength": 1 },
+        "stages": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "hooks": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "provider": { "type": "string" },
+        "registry": { "type": "string" }
+      }
+    }
+  },
+  "$defs": {
+    "cardName": {
+      "type": "string",
+      "enum": ["intent", "plan", "change", "decision", "risk", "test", "handoff"]
+    },
+    "member": {
+      "type": "object",
+      "required": ["role", "agent", "enabled", "cardOwnership"],
+      "additionalProperties": false,
+      "properties": {
+        "role": { "type": "string", "minLength": 1 },
+        "agent": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9._-]+$",
+          "description": "Agent template stem (without .md). Must match an installed file at .claude/agents/<agent>.md."
+        },
+        "enabled": { "type": "boolean" },
+        "cardOwnership": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/cardName" }
+        },
+        "responsibilities": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "model": { "$ref": "#/$defs/modelRef" },
+        "permissionMode": {
+          "type": "string",
+          "enum": ["default", "acceptEdits", "auto", "dontAsk", "bypassPermissions", "plan"]
+        }
+      }
+    },
+    "modelRef": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": ["sonnet", "opus", "haiku", "inherit"]
+        },
+        {
+          "type": "string",
+          "pattern": "^claude-"
+        }
+      ]
+    }
+  }
+}

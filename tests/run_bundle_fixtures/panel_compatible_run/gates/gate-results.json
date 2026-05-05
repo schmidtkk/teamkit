@@ -1,0 +1,32 @@
+{
+  "runId": "run_panel_compat",
+  "schemaVersion": "1.0.0",
+  "results": [
+    {
+      "id": "tests",
+      "name": "Repository tests",
+      "status": "pass",
+      "summary": "All CLI tests pass after the change.",
+      "evidenceRefs": [
+        {
+          "id": "ev-test",
+          "kind": "test",
+          "uri": "evidence/test-output.txt",
+          "summary": "Captured test output."
+        }
+      ]
+    },
+    {
+      "id": "scope-drift",
+      "name": "Files outside intent scope",
+      "status": "pass",
+      "summary": "No files outside Intent Card allowedScope were modified."
+    },
+    {
+      "id": "merge-ready",
+      "name": "Merge readiness",
+      "status": "pass",
+      "summary": "All cards confirmed; tests pass; reviewer approved."
+    }
+  ]
+}

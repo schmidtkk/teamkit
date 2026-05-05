@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rtk:run-bundle/v1",
+  "title": "RTK Run Bundle Manifest (run.json)",
+  "description": "Top-level manifest for a repo-local agent team run bundle stored under .agent-runs/<runId>/run.json. Validated by src/validate_run_bundle.py.",
+  "type": "object",
+  "required": ["runId", "schemaVersion", "createdAt", "updatedAt", "status"],
+  "additionalProperties": true,
+  "properties": {
+    "runId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Stable repo-local identifier for this run. Must match the parent directory name and the runId in every card."
+    },
+    "schemaVersion": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "description": "Run bundle schema version, e.g. '1.0.0'."
+    },
+    "createdAt": {
+      "type": "string",
+      "minLength": 1,
+      "description": "ISO-8601 timestamp when the bundle was created."
+    },
+    "updatedAt": {
+      "type": "string",
+      "minLength": 1,
+      "description": "ISO-8601 timestamp when the bundle was last updated."
+    },
+    "status": {
+      "type": "string",
+      "enum": ["in-progress", "complete", "aborted"],
+      "description": "Current bundle status."
+    },
+    "team": {
+      "type": "object",
+      "description": "Free-form description of the team that ran. Not strictly validated in V0."
+    },
+    "intentSummary": {
+      "type": "string",
+      "description": "One-line summary mirroring the Intent Card."
+    }
+  }
+}

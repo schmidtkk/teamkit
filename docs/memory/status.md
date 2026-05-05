@@ -1,9 +1,139 @@
 # RTK Project Memory
 
 ## Current Status
-v0.2.0-alpha1: uninstall --apply IMPLEMENTED + MENTOR BLOCKERS FIXED.
-65 tests passing, all test suites green.
-Fixes committed, awaiting mentor re-review.
+Coordinator loop: GitHub issues #1 and #2 closed.
+- Issue #1 (end-to-end demo) closed — added "Negative examples — what
+  blocks look like" section to docs/demo/end-to-end-harness-demo.md;
+  rest of the slice was already in place.
+- Issue #2 (explicit team configuration) implemented — schema,
+  default template, validator, `teamkit config-validate` CLI, init
+  installs team.config.json, README docs, 44 new tests.
+
+`gh issue list --state open` returns []. STOP condition reached.
+
+Latest session — Issue #2 (team configuration as explicit contract):
+- src/schema/team-config.schema.json — V0 schema (top-level
+  version/team/members/cards/evidence/gates + optional heartbeat/hooks).
+- templates/default/team.config.json — default 4-role team config;
+  coordinator owns intent+plan+handoff (matches TEAM_PROCESS Stage 2).
+- src/validate_team_config.py — stdlib validator, validates shape,
+  enums, agent-template existence cross-check (when repo_root given),
+  card ownership cross-check (every required card needs at least one
+  enabled owner), gate strictness, heartbeat coordinatorRole,
+  hooks.registry path safety.
+- src/teamkit.py:
+  - cmd_config_validate thin wrapper + config-validate subparser.
+  - _init_plan now installs templates/default/team.config.json into
+    .claude/teamkit/team.config.json with kind="config" (manifest
+    schema already allowed this).
+- tests/test_team_config.py — 44 tests across 9 sections, including
+  end-to-end teamkit init → config-validate → break → fail.
+- tests/test_teamkit_cli.py — managedFiles count updated 5 → 6 +
+  explicit "manifest tracks team.config.json" check.
+- tests/test_teamkit_maintenance.py — uninstall message updated 5 → 6.
+- README.md — "Explicit team configuration" section added, Usage and
+  Key Files lists extended.
+- Agent frontmatter schema (src/schema/agent-frontmatter.json) UNCHANGED.
+- ~/.claude/teams not touched.
+- No new dependencies.
+
+All 15 test suites green: 44+166+42+24+15+24+84+62+43+60+47+35+27+23
++ test_teamkit_uninstall_apply.py (passes per suite); 696 explicit
+counted tests + uninstall-apply suite, 0 failures.
+
+Previous session — Claude Code hook enforcement (the first real harness
+adapter):
+
+Latest session — Claude Code hook enforcement (the first real harness
+adapter):
+- docs/protocol/claude-code-hooks-protocol.md: protocol doc explaining
+  why prompt/skill alone is insufficient, why Claude Code project hooks
+  are the first real enforcement target, why agent frontmatter schema
+  must NOT change in V0, the architecture diagram, and the dual-write
+  gate strategy.
+- src/schema/hook-registry.schema.json: schema for the registry
+  installed at .claude/teamkit/hooks.json.
+- src/hook_enforcer.py: stdlib-only enforcer.
+  Reads .claude/teamkit/hooks.json, checks prereqs / requiredCards /
+  requiredFiles / handlers, writes attestation + hook-state.json under
+  .claude/teamkit/runtime/<runId>/, AND dual-writes the gate:
+    - .agent-runs/<runId>/gates/hook-enforcement.json (standalone)
+    - upserts a `teamkit-hook-enforcement` entry in
+      .agent-runs/<runId>/gates/gate-results.json so existing
+      validate-run / score-run see it without any new code paths.
+- templates/default/adapters/claude-code/settings.example.json + README.md:
+  example only; RTK does not auto-install it.
+- demos/mock_claude_hook_run.py: simulates 7 hook events end-to-end.
+  Supports --skip-event, --remove-file, --out-of-order failure modes
+  for demonstrating "hooks catch hallucinated completion".
+- tests/hook_fixtures/claude_hooks_valid/hooks.json (7-event chain) +
+  claude_hooks_invalid_missing_requires/hooks.json (malformed list).
+- tests/test_hook_enforcer.py: 27 tests across 9 sections.
+- tests/test_claude_hook_demo.py: 23 tests across 6 sections including
+  one explicit "manifest-does-not-track-.agent-runs/" guard.
+- src/teamkit.py: cmd_hook_event thin wrapper + subparser + dispatch.
+- README.md: "Claude Code hook enforcement demo" section added; new
+  Key Files entries pointing at every artifact above.
+
+Last session — `adapter-check` + end-to-end demo:
+- src/adapter_check.py: new module — check_adapter_compatibility() and
+  read-only CLI. Implements Levels 0–4 from harness-interop §4 with V0
+  heuristic rules; failing gates do NOT downgrade the structural level
+  (reported separately as "explainability blocked").
+- src/teamkit.py: cmd_adapter_check thin wrapper + subparser + dispatch.
+- tests/run_bundle_fixtures/panel_compatible_run/: Level-4 fixture
+  (run.json carries panelLinks).
+- tests/test_teamkit_cli.py: +22 adapter-check tests.
+  test_teamkit_cli.py is now 162 passing (was 140).
+- demos/mock_harness_run.py: deterministic mock harness — writes a
+  full RTK-compatible bundle (run.json + 7 cards + evidence + gates +
+  events.jsonl) into <target>/.agent-runs/<runId>. No agent execution.
+- docs/demo/end-to-end-harness-demo.md: 5-minute copy-paste walkthrough
+  showing init → spawn-prompt → mock harness → validate-run → score-run
+  → adapter-check.
+- tests/test_demo_harness.py: end-to-end test of the demo flow.
+- README.md: Usage section + Explainable Run Bundles section updated
+  with adapter-check; Key Files lists src/adapter_check.py; pointer to
+  the demo doc.
+- docs/protocol/harness-interop-protocol.md: §4 now lists the V0
+  heuristic rules adapter-check applies; §8 marks adapter-check
+  implemented; §11 records both Option B and adapter-check as done.
+
+Existing scripts (validate_run_bundle.py, explainability_score.py,
+validate.py, validate_process.py) unchanged. RTK manifest still does
+not own .agent-runs/.
+
+Previous status (v0.2.0-alpha1: uninstall --apply IMPLEMENTED + MENTOR
+BLOCKERS FIXED) remains intact — no existing functionality was changed.
+
+This session's changes (V0 run bundle protocol):
+- docs/protocol/card-protocol.md: card protocol (types, fields, content shapes)
+- docs/protocol/run-bundle-protocol.md: run bundle layout + validation rules
+- docs/protocol/gate-protocol.md: gate result protocol
+- src/schema/run-bundle.schema.json: run.json schema
+- src/schema/card.schema.json: card schema
+- src/schema/evidence-ref.schema.json: evidenceRef schema
+- src/schema/gate-result.schema.json: gate-results.json schema
+- src/validate_run_bundle.py: stdlib validator (cards + gates + cross-card)
+- src/explainability_score.py: stdlib score with status suggestion
+- tests/run_bundle_fixtures/valid_good_run/: full 7-card bundle + evidence + gates
+- tests/run_bundle_fixtures/missing_intent_card/: fails missing intent
+- tests/run_bundle_fixtures/missing_test_card/: fails missing test
+- tests/run_bundle_fixtures/forbidden_file_drift/: fails via gate fail (drift)
+- tests/run_bundle_fixtures/change_outside_plan/: fails cross-card scope
+- tests/run_bundle_fixtures/invalid_card_schema/: fails card enum check
+- tests/test_run_bundle_schema.py: 24 tests, schema sync
+- tests/test_validate_run_bundle.py: 24 tests, fixture + synthetic checks
+- tests/test_explainability_score.py: 15 tests, score per fixture + synthetic
+- templates/default/process/TEAM_PROCESS.md: card protocol section added
+- src/teamkit.py: spawn-prompt now mentions run bundle expectations
+- README.md: "Explainable run bundles" section + new file pointers
+- docs/memory/status.md: this update
+
+Mentor review round 1: REQUEST CHANGES — 3 blockers found:
+  1. Path traversal in _uninstall_apply (fixed: _safe_target_path helper)
+  2. Backup overwrite (fixed: timestamped names + overwrite refusal)
+  3. Partial deletion (fixed: preserve manifest, exit 1 on failure)
 
 Mentor review round 1: REQUEST CHANGES — 3 blockers found:
   1. Path traversal in _uninstall_apply (fixed: _safe_target_path helper)
@@ -111,10 +241,20 @@ v0.2.0-alpha1 changes:
 - v0.1.1: dogfood-summary.md and live-trial-checklist.md created
 
 ## Current Allowed Scope
-uninstall --apply: COMPLETE + BLOCKER FIXES (v0.2.0-alpha1)
-Next: mentor re-review → tag v0.2.0-alpha1 → upgrade --apply
+- V0 card-based run bundle protocol: schemas, fixtures, validator,
+  explainability score, docs (this session)
+- uninstall --apply: COMPLETE + BLOCKER FIXES (v0.2.0-alpha1)
+Next: review on schmidtkk/repo-team-kit-review-20260505 →
+mentor approval → resume v0.2.0-alpha1 mentor re-review track →
+upgrade --apply.
 
 ## Current Forbidden Scope
+- Run bundle runtime engine (we only validate, never run agents)
+- Web UI / Agent Panel (out of scope for this repo)
+- MCP server, hooks, worktrees
+- Embedding-based drift detection
+- Partial git apply / merge automation
+- YAML cards (V0 is JSON-only)
 - upgrade --apply (not yet, after uninstall --apply is validated)
 - 8-role template library expansion
 - Automatic tech stack detection for spawn-prompt
@@ -125,12 +265,42 @@ Next: mentor re-review → tag v0.2.0-alpha1 → upgrade --apply
 - CI integration
 
 ## Next Recommended Task
-Send blocker-fix report to mentor. If approved:
-- Tag v0.2.0-alpha1
-- Implement safe upgrade --apply
-- Then packaging
+- All open GitHub issues are closed.
+- The end-to-end demo doc could optionally show team.config.json
+  inspection inline (cat + config-validate) — issue #2's "Demo
+  requirement" suggests this. Small docs-only follow-up.
+- Open product follow-ups still available (no GH issue yet): a
+  `teamkit config-show` summarizer for human-readable team listings,
+  and a `teamkit config-doctor` that combines validate + suggestions.
+- Dogfood the Claude Code hook enforcement vertical slice against a
+  real Claude Code session and document any matcher-name surprises in
+  `docs/protocol/claude-code-hooks-protocol.md`.
+- Independently, resume v0.2.0-alpha1 mentor re-review track for
+  uninstall --apply.
 
 ## Decisions Made This Session
+- V0 cards are JSON files (not YAML) — RTK is stdlib-only and PyYAML must
+  not be added. YAML is reserved for a future version; documented in
+  card-protocol.md.
+- Validator considers a gate result with `status=fail` as a validation
+  error. This lets the "forbidden file drift" fixture fail via gate
+  signal, not by hardcoding path patterns in the validator.
+- Cross-card check: change.content.files paths must be a subset of
+  plan.content.expectedFiles when both are declared. This is the
+  "change_outside_plan" failure mode.
+- Explainability score classifies failing gates by id: a failing
+  scope-drift / forbidden-files / merge-ready / intent-drift gate
+  surfaces `blocked_by_drift`; a failing test-only gate surfaces
+  `completed_partially_explained`.
+- A passing gate with id `merge-ready` upgrades the suggested status
+  from `review_ready` to `merge_ready`.
+- Schemas use $ref strings (`rtk:evidence-ref/v1`) but the validator does
+  not run a JSON-Schema engine — it enforces the rules directly to keep
+  the implementation stdlib-only and inspectable.
+- Cards live under .agent-runs/<runId>/, not .claude/, so RTK's existing
+  manifest is unaffected.
+- Existing v0.2.0-alpha1 functionality (uninstall --apply etc.) was not
+  modified.
 - _safe_target_path() is the shared path validation helper (rejects absolute, '..',
   and path-traversal). Used in validate, uninstall --apply, and uninstall --dry-run.
 - Backup naming changed from .rtk-backup to .rtk-backup.YYYYMMDDTHHMMSS to prevent

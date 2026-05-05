@@ -1,0 +1,31 @@
+{
+  "id": "plan-1",
+  "runId": "run_change_outside_plan",
+  "type": "plan",
+  "status": "confirmed",
+  "authorRole": "coordinator",
+  "schemaVersion": "1.0.0",
+  "createdAt": "2026-05-05T10:05:00Z",
+  "updatedAt": "2026-05-05T10:06:00Z",
+  "content": {
+    "steps": [
+      "Add --json argument to cmd_validate.",
+      "Branch the print path; on --json emit one JSON object.",
+      "Add a CLI test that asserts the JSON shape and exit code."
+    ],
+    "expectedFiles": [
+      "src/teamkit.py",
+      "tests/test_teamkit_cli.py"
+    ],
+    "riskLevel": "low",
+    "rollbackPlan": "Revert the two edited files; no schema or manifest change."
+  },
+  "evidenceRefs": [
+    {
+      "id": "ev-status",
+      "kind": "terminal",
+      "uri": "evidence/git-status.txt",
+      "summary": "git status before edits"
+    }
+  ]
+}

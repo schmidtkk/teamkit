@@ -1,0 +1,11 @@
+{
+  "version": "v0",
+  "events": {
+    "coordinator.plan.ready": {
+      "description": "Plan event with malformed 'requires' (must be a list of strings).",
+      "requires": "coordinator.intent.opened",
+      "handlers": [],
+      "requiredCards": ["plan"]
+    }
+  }
+}

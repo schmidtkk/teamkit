@@ -1,0 +1,23 @@
+{
+  "runId": "run_panel_compat",
+  "schemaVersion": "1.0.0",
+  "createdAt": "2026-05-05T10:00:00Z",
+  "updatedAt": "2026-05-05T10:45:00Z",
+  "status": "complete",
+  "team": {
+    "template": "default",
+    "templateVersion": "1.0.0",
+    "roles": ["coordinator", "implementer", "reviewer", "tester"]
+  },
+  "intentSummary": "Add a CLI flag --json to teamkit validate so output is machine-readable.",
+  "panelLinks": [
+    {
+      "label": "PR",
+      "uri": "https://example.invalid/team/repo/pull/42"
+    },
+    {
+      "label": "Open file in VS Code",
+      "uri": "vscode://file/src/teamkit.py:1"
+    }
+  ]
+}

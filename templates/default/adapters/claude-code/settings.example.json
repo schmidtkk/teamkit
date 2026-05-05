@@ -1,0 +1,89 @@
+{
+  "_comment": "EXAMPLE ONLY — do not symlink this directly into Claude Code without review. See docs/protocol/claude-code-hooks-protocol.md. RTK does not auto-install Claude Code project settings; copy this into <repo>/.claude/settings.json (or .claude/settings.local.json), adjust matchers to your installed Claude Code version, then commit.",
+  "_runId_note": "Replace ${TEAMKIT_RUN_ID} with whichever environment variable or static value your harness uses to identify the active RTK run. The mock demo at demos/mock_claude_hook_run.py exports it explicitly; in a live Claude Code session you can set it via your shell or a startup script.",
+  "_matcher_warning": "Verify matcher names against the installed Claude Code version before enabling this configuration. Hook event names and matcher schemas may evolve between Claude Code releases.",
+
+  "hooks": {
+    "SubagentStop": [
+      {
+        "matcher": "team-coordinator",
+        "_intent": "Coordinator finished an intent or plan turn.",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 src/hook_enforcer.py --repo . --run-id ${TEAMKIT_RUN_ID} --event coordinator.intent.opened --role coordinator --stage intent"
+          },
+          {
+            "type": "command",
+            "command": "python3 src/hook_enforcer.py --repo . --run-id ${TEAMKIT_RUN_ID} --event coordinator.plan.ready --role coordinator --stage plan"
+          }
+        ]
+      },
+      {
+        "matcher": "team-implementer",
+        "_intent": "Implementer applied a change.",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 src/hook_enforcer.py --repo . --run-id ${TEAMKIT_RUN_ID} --event implementer.change.applied --role implementer --stage change"
+          }
+        ]
+      },
+      {
+        "matcher": "team-tester",
+        "_intent": "Tester ran tests and produced evidence.",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 src/hook_enforcer.py --repo . --run-id ${TEAMKIT_RUN_ID} --event tester.test.verified --role tester --stage test"
+          }
+        ]
+      },
+      {
+        "matcher": "team-reviewer",
+        "_intent": "Reviewer completed risk and decision review.",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 src/hook_enforcer.py --repo . --run-id ${TEAMKIT_RUN_ID} --event reviewer.risk.reviewed --role reviewer --stage risk"
+          },
+          {
+            "type": "command",
+            "command": "python3 src/hook_enforcer.py --repo . --run-id ${TEAMKIT_RUN_ID} --event reviewer.decision.ready --role reviewer --stage decision"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "team-coordinator",
+        "_intent": "Coordinator wrote the handoff card; record handoff event.",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 src/hook_enforcer.py --repo . --run-id ${TEAMKIT_RUN_ID} --event coordinator.handoff.ready --role coordinator --stage handoff"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "_intent": "Top-level session ended; run RTK validators against the bundle.",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 src/teamkit.py validate-run .agent-runs/${TEAMKIT_RUN_ID}"
+          },
+          {
+            "type": "command",
+            "command": "python3 src/teamkit.py score-run .agent-runs/${TEAMKIT_RUN_ID}"
+          },
+          {
+            "type": "command",
+            "command": "python3 src/teamkit.py adapter-check .agent-runs/${TEAMKIT_RUN_ID}"
+          }
+        ]
+      }
+    ]
+  }
+}

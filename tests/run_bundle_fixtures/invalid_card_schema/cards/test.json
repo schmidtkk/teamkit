@@ -1,0 +1,31 @@
+{
+  "id": "test-1",
+  "runId": "run_invalid_card",
+  "type": "test",
+  "status": "confirmed",
+  "authorRole": "tester",
+  "schemaVersion": "1.0.0",
+  "createdAt": "2026-05-05T10:38:00Z",
+  "updatedAt": "2026-05-05T10:40:00Z",
+  "content": {
+    "commands": [
+      {
+        "command": "python3 tests/test_teamkit_cli.py",
+        "status": "pass",
+        "summary": "All CLI tests pass including new test_validate_json_output."
+      }
+    ],
+    "manualVerification": [
+      "Ran teamkit validate --json against a clean install and inspected the output."
+    ],
+    "unverified": []
+  },
+  "evidenceRefs": [
+    {
+      "id": "ev-test",
+      "kind": "test",
+      "uri": "evidence/test-output.txt",
+      "summary": "Captured pytest-style output of the CLI test run."
+    }
+  ]
+}

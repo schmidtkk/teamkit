@@ -38,6 +38,9 @@ Run the RTK CLI with Python 3 — no dependencies to install:
   # Validate installed agent templates
   python3 src/teamkit.py validate
 
+  # Validate the explicit team configuration file
+  python3 src/teamkit.py config-validate
+
   # Print copy-pasteable Agent Teams launch prompt
   python3 src/teamkit.py spawn-prompt
 
@@ -58,6 +61,15 @@ Run the RTK CLI with Python 3 — no dependencies to install:
 
   # Back up modified files before removing them
   python3 src/teamkit.py uninstall --apply --yes --backup
+
+  # Validate an explainable run bundle (.agent-runs/<runId>/)
+  python3 src/teamkit.py validate-run .agent-runs/run_001
+
+  # Score the run bundle (suggests merge_ready / review_ready / blocked_*)
+  python3 src/teamkit.py score-run .agent-runs/run_001
+
+  # Report the highest harness compatibility level (0..4) the bundle satisfies
+  python3 src/teamkit.py adapter-check .agent-runs/run_001
 
 > **Note (v0.2.0-alpha1):** `uninstall --apply` is now available with a
 > comprehensive safety model: local-edit refusal, confirmation prompt
@@ -81,7 +93,53 @@ After `init default` the following files are created in the target repo:
   .claude/agents/team-reviewer.md         — reviewer role
   .claude/agents/team-tester.md           — tester role
   .claude/teamkit/process/TEAM_PROCESS.md — 7-stage process contract
+  .claude/teamkit/team.config.json        — explicit team configuration
   .claude/teamkit/manifest.json           — install manifest with sha256 hashes
+
+
+## Explicit team configuration
+
+`teamkit init default` installs an inspectable team configuration file at
+`.claude/teamkit/team.config.json`. This is the user-editable surface that
+exposes — instead of hiding behind templates — who is on the team, what
+each member owns, which cards/evidence are required, gate strictness, and
+hook/heartbeat expectations.
+
+The default 4-role team is unchanged. The config file simply *names* it:
+
+  python3 src/teamkit.py init default
+  cat .claude/teamkit/team.config.json
+  python3 src/teamkit.py config-validate
+
+`config-validate` checks:
+
+- `version`, `team`, `members`, `cards`, `evidence`, `gates` are all
+  present and well-shaped.
+- Each member's `agent` resolves to an installed
+  `.claude/agents/<agent>.md` (only enforced for `enabled: true` members).
+- Every required card has at least one **enabled** member who owns it
+  (`members[*].cardOwnership`).
+- `permissionMode` is one of the values RTK already allows in agent
+  frontmatter; `model` is a `sonnet|opus|haiku|inherit` shorthand or a
+  full `claude-…` id.
+- Gate strictness values are `fail`, `warn`, or `skip`.
+- `heartbeat.coordinatorRole` matches a real member role.
+- `hooks.registry` is a relative path inside the repo.
+
+Schema:
+
+  src/schema/team-config.schema.json
+
+Validator:
+
+  src/validate_team_config.py
+  # or, equivalently:
+  src/teamkit.py config-validate --target-dir <repo>
+
+The agent frontmatter schema (`src/schema/agent-frontmatter.json`)
+remains unchanged. `team.config.json` is a separate ownership domain
+that *connects* role prompts, the process contract, the hook registry,
+and the run-bundle protocol; it does not replace any of them.
 
 
 ## Process Contract and Hallucination Suppression
@@ -106,6 +164,123 @@ This is a template-level protocol, not a workflow engine. RTK does
 not execute workflow steps or run agents. Compliance is the
 responsibility of the agents following the contract.
 
+## Explainable Run Bundles (V0)
+
+RTK can also validate **run bundles** — repo-local artifacts that record
+why an agent team did work, what it planned, what it changed, what risks
+exist, how it tested, and how a human should review it.
+
+A run bundle lives at `.agent-runs/<runId>/` and contains seven cards
+(`intent`, `plan`, `change`, `decision`, `risk`, `test`, `handoff`),
+referenced evidence files, and optional gate results.
+
+Validate a bundle (preferred, via the main CLI):
+
+  python3 src/teamkit.py validate-run .agent-runs/run_001
+
+Or call the standalone script directly:
+
+  python3 src/validate_run_bundle.py .agent-runs/run_001
+
+`validate-run` checks that the bundle is structurally valid AND
+explainable. A bundle whose JSON shape is fine but whose `gates/`
+report a `status: "fail"` will still cause `validate-run` to exit
+nonzero. That means the run is *explainability-blocked*, not
+necessarily *malformed*. Future versions may add `--schema-only` /
+`--strict-gates` modes.
+
+Compute an explainability score and a suggested final status
+(`review_ready`, `merge_ready`, `blocked_by_missing_cards`,
+`blocked_by_drift`, `completed_partially_explained`,
+`completed_unexplained`):
+
+  python3 src/teamkit.py score-run .agent-runs/run_001
+
+Or directly:
+
+  python3 src/explainability_score.py .agent-runs/run_001
+
+Report the highest harness compatibility level the bundle satisfies
+(see `docs/protocol/harness-interop-protocol.md` §4):
+
+  python3 src/teamkit.py adapter-check .agent-runs/run_001
+
+The three commands answer different questions:
+
+- `validate-run`  — is this run bundle valid AND explainability-pass?
+- `score-run`     — what is the explainability status (e.g. merge_ready,
+                    blocked_by_drift)?
+- `adapter-check` — how compatible is this bundle with the RTK harness
+                    interop ladder (Level 0..4)? A failing gate does not
+                    downgrade the structural level; it is reported
+                    separately as "explainability blocked".
+
+V0 cards are JSON files. RTK is stdlib-only and does not require PyYAML —
+YAML is reserved for a future version. See:
+
+  docs/protocol/card-protocol.md
+  docs/protocol/run-bundle-protocol.md
+  docs/protocol/gate-protocol.md
+
+RTK is the deployment / protocol layer; an external harness is the runtime
+layer; a future Agent Panel is the review layer. The boundary between
+these layers is documented in:
+
+  docs/protocol/harness-interop-protocol.md
+
+For a 5-minute copy-paste walkthrough showing RTK install → mock harness
+producing `.agent-runs/...` → RTK validate-run / score-run / adapter-check,
+see:
+
+  docs/demo/end-to-end-harness-demo.md
+  demos/mock_harness_run.py     (deterministic, does not run agents)
+
+
+## Claude Code hook enforcement demo
+
+The first **real** harness adapter targets Claude Code project-level hooks.
+RTK does not run agents and does not modify Claude Code itself. Project
+hooks call `src/hook_enforcer.py`, which gates lifecycle events
+deterministically and writes attestations + gate results that the
+existing `validate-run` / `score-run` pipeline observes.
+
+To demonstrate the full chain end-to-end without any real Claude
+runtime:
+
+  python3 demos/mock_claude_hook_run.py \
+      --target-dir /tmp/rtk-claude-hook-demo \
+      --run-id demo_run_001
+
+  python3 src/teamkit.py validate-run \
+      /tmp/rtk-claude-hook-demo/.agent-runs/demo_run_001
+  python3 src/teamkit.py score-run \
+      /tmp/rtk-claude-hook-demo/.agent-runs/demo_run_001
+
+To prove the chain catches missing or out-of-order steps:
+
+  # Tester silently skipped — cascade fails:
+  python3 demos/mock_claude_hook_run.py --target-dir /tmp/rtk-skip-demo \
+      --run-id skip_run --skip-event tester.test.verified
+
+  # Tester card deleted — required-cards check blocks:
+  python3 demos/mock_claude_hook_run.py --target-dir /tmp/rtk-rm-demo \
+      --run-id rm_run --remove-file cards/test.json
+
+  # Reviewer runs before tester — missing-prerequisite block:
+  python3 demos/mock_claude_hook_run.py --target-dir /tmp/rtk-ooo-demo \
+      --run-id ooo_run --out-of-order reviewer.risk.reviewed
+
+The protocol, the registry shape, and the attestation/gate flow are
+documented in `docs/protocol/claude-code-hooks-protocol.md`. A
+project-level Claude Code settings example lives at
+`templates/default/adapters/claude-code/settings.example.json` —
+RTK does not install it automatically; copy and adjust matchers
+against your installed Claude Code version before enabling.
+
+RTK validates bundles. RTK does not run agents, render bundle UI, manage
+worktrees, or write to `~/.claude/teams`. A future Agent Panel may
+visualize these bundles, but Agent Panel is out of scope for this repo.
+
 ## Current MVP Direction
 The first working loop is complete:
 
@@ -123,6 +298,13 @@ The first working loop is complete:
   python3 tests/test_teamkit_maintenance.py
   python3 tests/test_teamkit_g.py
   python3 tests/test_teamkit_validate_full.py
+  python3 tests/test_run_bundle_schema.py
+  python3 tests/test_validate_run_bundle.py
+  python3 tests/test_explainability_score.py
+  python3 tests/test_demo_harness.py
+  python3 tests/test_hook_enforcer.py
+  python3 tests/test_claude_hook_demo.py
+  python3 tests/test_team_config.py
 
 ## Key Files
 
@@ -135,6 +317,31 @@ The first working loop is complete:
   src/schema/manifest.schema.json              — manifest v0 schema
   src/validate.py                              — dependency-free agent validator
   src/validate_process.py                      — process evidence checker
+  src/schema/run-bundle.schema.json            — V0 run bundle (run.json) schema
+  src/schema/team-config.schema.json           — V0 team configuration schema
+  src/validate_team_config.py                  — team config validator
+  templates/default/team.config.json           — default 4-role team config
+  tests/test_team_config.py                    — team config tests
+  src/schema/card.schema.json                  — V0 card schema
+  src/schema/evidence-ref.schema.json          — V0 evidence ref schema
+  src/schema/gate-result.schema.json           — V0 gate result schema
+  src/validate_run_bundle.py                   — run bundle validator
+  src/explainability_score.py                  — run bundle explainability score
+  src/adapter_check.py                         — harness compatibility level check
+  docs/protocol/card-protocol.md               — card protocol
+  docs/protocol/run-bundle-protocol.md         — run bundle layout + rules
+  docs/protocol/gate-protocol.md               — gate result protocol
+  docs/protocol/harness-interop-protocol.md    — RTK / harness / panel boundary
+  docs/demo/end-to-end-harness-demo.md         — 5-minute end-to-end walkthrough
+  demos/mock_harness_run.py                    — mock harness used by the demo
+  tests/test_demo_harness.py                   — end-to-end demo test
+  docs/protocol/claude-code-hooks-protocol.md  — Claude Code hook enforcement protocol
+  src/hook_enforcer.py                         — Claude Code hook enforcement script
+  src/schema/hook-registry.schema.json         — schema for .claude/teamkit/hooks.json
+  templates/default/adapters/claude-code/      — example Claude Code settings (manual copy)
+  demos/mock_claude_hook_run.py                — mock Claude hook chain demo
+  tests/test_hook_enforcer.py                  — hook enforcer tests
+  tests/test_claude_hook_demo.py               — Claude hook demo tests
   src/teamkit.py                               — minimal CLI (init/validate/spawn-prompt)
   tests/test_schema.py                         — schema/validator tests
   tests/test_process.py                        — process evidence tests

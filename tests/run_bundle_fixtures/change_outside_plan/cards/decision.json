@@ -1,0 +1,32 @@
+{
+  "id": "decision-1",
+  "runId": "run_change_outside_plan",
+  "type": "decision",
+  "status": "confirmed",
+  "authorRole": "implementer",
+  "schemaVersion": "1.0.0",
+  "createdAt": "2026-05-05T10:20:00Z",
+  "updatedAt": "2026-05-05T10:30:00Z",
+  "content": {
+    "decisions": [
+      {
+        "decision": "Emit a single JSON object, not JSON-lines.",
+        "alternatives": [
+          "JSON-lines with one record per check.",
+          "YAML output."
+        ],
+        "rationale": "A single object is easier for downstream tooling to consume and matches existing exit-code semantics.",
+        "consequence": "Future per-check streaming would need a separate flag."
+      },
+      {
+        "decision": "Default output (no --json) remains byte-identical.",
+        "alternatives": [
+          "Always print JSON when stdout is not a TTY."
+        ],
+        "rationale": "Backwards compatibility — existing scripts grep the human output.",
+        "consequence": "Two output paths must be tested."
+      }
+    ]
+  },
+  "evidenceRefs": []
+}

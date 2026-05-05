@@ -168,7 +168,13 @@ try:
     check("manifest has managedFiles", isinstance(manifest.get("managedFiles"), list))
 
     mf = manifest.get("managedFiles", [])
-    check("manifest has 5 managedFiles", len(mf) == 5, f"got {len(mf)}")
+    check("manifest has 6 managedFiles", len(mf) == 6, f"got {len(mf)}")
+    paths = {e.get("path") for e in mf if isinstance(e, dict)}
+    check(
+        "manifest tracks team.config.json",
+        ".claude/teamkit/team.config.json" in paths,
+        f"paths={sorted(paths)}",
+    )
 
     # All required fields present in each managed file
     required = {"path", "kind", "sourceTemplate", "templateVersion", "sha256", "installedAt"}
@@ -629,6 +635,210 @@ try:
     check("--target-dir spawn-prompt exits 0", r.returncode == 0, r.stderr)
 finally:
     cleanup(outer)
+
+# ---------------------------------------------------------------------------
+# validate-run — thin wrapper over src/validate_run_bundle.py
+# ---------------------------------------------------------------------------
+
+RUN_FIXTURES = ROOT / "tests" / "run_bundle_fixtures"
+
+section("validate-run — valid bundle exits 0")
+r = run(["validate-run", str(RUN_FIXTURES / "valid_good_run")])
+check("validate-run valid_good_run exits 0", r.returncode == 0,
+      f"stdout={r.stdout}\nstderr={r.stderr}")
+check("validate-run valid_good_run prints 'Run bundle valid'",
+      "Run bundle valid" in r.stdout, r.stdout)
+
+section("validate-run — missing intent card fails")
+r = run(["validate-run", str(RUN_FIXTURES / "missing_intent_card")])
+check("validate-run missing_intent_card exits 1", r.returncode == 1,
+      f"stdout={r.stdout}\nstderr={r.stderr}")
+combined = r.stdout + r.stderr
+check("validate-run missing_intent_card mentions intent + missing",
+      "intent" in combined and "missing" in combined,
+      combined)
+
+section("validate-run — forbidden file drift exits 1 (gate fail)")
+r = run(["validate-run", str(RUN_FIXTURES / "forbidden_file_drift")])
+check("validate-run forbidden_file_drift exits 1", r.returncode == 1,
+      r.stdout + r.stderr)
+check(
+    "validate-run forbidden_file_drift reports gate fail",
+    "status=fail" in (r.stdout + r.stderr) or "scope-drift" in (r.stdout + r.stderr),
+    r.stdout + r.stderr,
+)
+
+section("validate-run — missing PATH argument fails with usage")
+r = run(["validate-run"])
+check("validate-run with no PATH exits 2", r.returncode == 2,
+      f"stdout={r.stdout}\nstderr={r.stderr}")
+check(
+    "validate-run with no PATH prints usage",
+    "usage" in (r.stdout + r.stderr).lower()
+    or "required" in (r.stdout + r.stderr).lower(),
+    r.stdout + r.stderr,
+)
+
+section("validate-run — nonexistent path fails clearly")
+r = run(["validate-run", "/nonexistent/abc/xyz"])
+check("validate-run nonexistent path exits 2", r.returncode == 2,
+      f"stdout={r.stdout}\nstderr={r.stderr}")
+check(
+    "validate-run nonexistent path mentions 'not found'",
+    "not found" in (r.stdout + r.stderr).lower(),
+    r.stdout + r.stderr,
+)
+
+section("validate-run — points at file (not dir) fails")
+tmp_file = make_temp_dir() / "run.json"
+tmp_file.parent.mkdir(parents=True, exist_ok=True)
+tmp_file.write_text("{}", encoding="utf-8")
+r = run(["validate-run", str(tmp_file)])
+check("validate-run on a file exits 2", r.returncode == 2, r.stderr)
+cleanup(tmp_file.parent)
+
+
+# ---------------------------------------------------------------------------
+# score-run — thin wrapper over src/explainability_score.py
+# ---------------------------------------------------------------------------
+
+section("score-run — valid bundle exits 0 with merge_ready")
+r = run(["score-run", str(RUN_FIXTURES / "valid_good_run")])
+check("score-run valid_good_run exits 0", r.returncode == 0,
+      f"stdout={r.stdout}\nstderr={r.stderr}")
+check("score-run prints 'Suggested status'",
+      "Suggested status" in r.stdout, r.stdout)
+check("score-run valid_good_run suggests merge_ready",
+      "merge_ready" in r.stdout, r.stdout)
+
+section("score-run — missing intent suggests blocked_by_missing_cards")
+r = run(["score-run", str(RUN_FIXTURES / "missing_intent_card")])
+check("score-run missing_intent_card exits 0 (score always succeeds)",
+      r.returncode == 0, f"stdout={r.stdout}\nstderr={r.stderr}")
+check(
+    "score-run missing_intent_card reports blocked_by_missing_cards",
+    "blocked_by_missing_cards" in r.stdout, r.stdout,
+)
+
+section("score-run — forbidden file drift suggests blocked_by_drift")
+r = run(["score-run", str(RUN_FIXTURES / "forbidden_file_drift")])
+check("score-run forbidden_file_drift exits 0", r.returncode == 0,
+      f"stdout={r.stdout}\nstderr={r.stderr}")
+check("score-run forbidden_file_drift suggests blocked_by_drift",
+      "blocked_by_drift" in r.stdout, r.stdout)
+
+section("score-run — missing PATH argument fails with usage")
+r = run(["score-run"])
+check("score-run with no PATH exits 2", r.returncode == 2,
+      f"stdout={r.stdout}\nstderr={r.stderr}")
+
+section("score-run — nonexistent path fails clearly")
+r = run(["score-run", "/nonexistent/abc/xyz"])
+check("score-run nonexistent path exits 2", r.returncode == 2,
+      r.stdout + r.stderr)
+check(
+    "score-run nonexistent path mentions 'not found'",
+    "not found" in (r.stdout + r.stderr).lower(),
+    r.stdout + r.stderr,
+)
+
+
+# ---------------------------------------------------------------------------
+# adapter-check — harness compatibility levels
+# ---------------------------------------------------------------------------
+
+section("adapter-check — valid_good_run reports Level 3 (events.jsonl, no links)")
+r = run(["adapter-check", str(RUN_FIXTURES / "valid_good_run")])
+check("adapter-check valid_good_run exits 0", r.returncode == 0,
+      f"stdout={r.stdout}\nstderr={r.stderr}")
+check("adapter-check valid_good_run reports Level 3",
+      "Level 3 Event compatible" in r.stdout, r.stdout)
+check("adapter-check valid_good_run shows Level 0..3 satisfied",
+      r.stdout.count("+ Level") == 4, r.stdout)
+check("adapter-check valid_good_run shows missing for Level 4",
+      "To reach Level 4" in r.stdout, r.stdout)
+
+section("adapter-check — panel_compatible_run reports Level 4")
+r = run(["adapter-check", str(RUN_FIXTURES / "panel_compatible_run")])
+check("adapter-check panel_compatible_run exits 0", r.returncode == 0,
+      f"stdout={r.stdout}\nstderr={r.stderr}")
+check("adapter-check panel_compatible_run reports Level 4",
+      "Level 4 Panel compatible" in r.stdout, r.stdout)
+check("adapter-check panel_compatible_run shows all 5 levels satisfied",
+      r.stdout.count("+ Level") == 5, r.stdout)
+
+section("adapter-check — missing_intent_card stays at Level 0")
+r = run(["adapter-check", str(RUN_FIXTURES / "missing_intent_card")])
+check("adapter-check missing_intent_card exits 0", r.returncode == 0,
+      f"stdout={r.stdout}\nstderr={r.stderr}")
+check("adapter-check missing_intent_card reports Level 0",
+      "Level 0 Manual compatible" in r.stdout, r.stdout)
+check("adapter-check missing_intent_card explains missing intent",
+      "intent" in r.stdout, r.stdout)
+
+section("adapter-check — invalid_card_schema does not crash, reports clearly")
+r = run(["adapter-check", str(RUN_FIXTURES / "invalid_card_schema")])
+check("adapter-check invalid_card_schema exits 0", r.returncode == 0,
+      f"stdout={r.stdout}\nstderr={r.stderr}")
+check("adapter-check invalid_card_schema reports Level 0",
+      "Level 0 Manual compatible" in r.stdout, r.stdout)
+check(
+    "adapter-check invalid_card_schema explains unknown enum",
+    "unknown status" in r.stdout
+    and "approved-by-coordinator" in r.stdout,
+    r.stdout,
+)
+
+section("adapter-check — failing gate is Level 3 but explainability blocked")
+r = run(["adapter-check", str(RUN_FIXTURES / "forbidden_file_drift")])
+check("adapter-check forbidden_file_drift exits 0", r.returncode == 0,
+      f"stdout={r.stdout}\nstderr={r.stderr}")
+check("adapter-check forbidden_file_drift still reports Level 3",
+      "Level 3 Event compatible" in r.stdout, r.stdout)
+check(
+    "adapter-check forbidden_file_drift reports explainability blocked",
+    "blocked by failing gates" in r.stdout
+    and "scope-drift" in r.stdout,
+    r.stdout,
+)
+
+section("adapter-check — missing PATH exits 2")
+r = run(["adapter-check"])
+check("adapter-check with no PATH exits 2", r.returncode == 2,
+      f"stdout={r.stdout}\nstderr={r.stderr}")
+
+section("adapter-check — nonexistent PATH exits 2")
+r = run(["adapter-check", "/nonexistent/abc/xyz"])
+check("adapter-check nonexistent path exits 2", r.returncode == 2,
+      r.stdout + r.stderr)
+check(
+    "adapter-check nonexistent path mentions 'not found'",
+    "not found" in (r.stdout + r.stderr).lower(),
+    r.stdout + r.stderr,
+)
+
+section("adapter-check — PATH is a file (not dir) exits 2")
+tmp_file = make_temp_dir() / "fake.json"
+tmp_file.parent.mkdir(parents=True, exist_ok=True)
+tmp_file.write_text("{}", encoding="utf-8")
+r = run(["adapter-check", str(tmp_file)])
+check("adapter-check on a file exits 2", r.returncode == 2,
+      r.stdout + r.stderr)
+cleanup(tmp_file.parent)
+
+section("adapter-check — bundle-like dir failing Level 0 exits 1")
+empty_bundle = make_temp_dir()
+try:
+    r = run(["adapter-check", str(empty_bundle)])
+    check("adapter-check on empty dir exits 1", r.returncode == 1,
+          f"stdout={r.stdout}\nstderr={r.stderr}")
+    check(
+        "adapter-check on empty dir explains missing run.json",
+        "run.json" in r.stdout, r.stdout,
+    )
+finally:
+    cleanup(empty_bundle)
+
 
 # ---------------------------------------------------------------------------
 # Summary

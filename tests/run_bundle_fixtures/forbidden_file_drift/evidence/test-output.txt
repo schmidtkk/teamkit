@@ -1,0 +1,8 @@
+$ python3 tests/test_teamkit_cli.py
+... (truncated) ...
+test_validate_json_output           PASS
+test_validate_text_output_unchanged PASS
+
+==================================================
+Results: 116 passed, 0 failed
+==================================================

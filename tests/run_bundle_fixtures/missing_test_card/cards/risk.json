@@ -1,0 +1,28 @@
+{
+  "id": "risk-1",
+  "runId": "run_missing_test",
+  "type": "risk",
+  "status": "confirmed",
+  "authorRole": "reviewer",
+  "schemaVersion": "1.0.0",
+  "createdAt": "2026-05-05T10:35:00Z",
+  "updatedAt": "2026-05-05T10:40:00Z",
+  "content": {
+    "risks": [
+      {
+        "item": "JSON output may include unstable keys when validation fails.",
+        "severity": "low",
+        "mitigation": "Document keys as best-effort; tests assert only stable keys."
+      }
+    ],
+    "driftSignals": []
+  },
+  "evidenceRefs": [
+    {
+      "id": "ev-diff",
+      "kind": "diff",
+      "uri": "evidence/diff.patch",
+      "summary": "Reviewer read the diff to confirm scope."
+    }
+  ]
+}

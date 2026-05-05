@@ -1,0 +1,34 @@
+{
+  "id": "change-1",
+  "runId": "run_missing_intent",
+  "type": "change",
+  "status": "confirmed",
+  "authorRole": "implementer",
+  "schemaVersion": "1.0.0",
+  "createdAt": "2026-05-05T10:15:00Z",
+  "updatedAt": "2026-05-05T10:30:00Z",
+  "content": {
+    "files": [
+      {
+        "path": "src/teamkit.py",
+        "reason": "Added --json flag and JSON output branch in cmd_validate.",
+        "intentMatch": "yes",
+        "flags": []
+      },
+      {
+        "path": "tests/test_teamkit_cli.py",
+        "reason": "Added test_validate_json_output asserting JSON shape and exit code 0.",
+        "intentMatch": "yes",
+        "flags": []
+      }
+    ]
+  },
+  "evidenceRefs": [
+    {
+      "id": "ev-diff",
+      "kind": "diff",
+      "uri": "evidence/diff.patch",
+      "summary": "Unified diff of the two edited files."
+    }
+  ]
+}

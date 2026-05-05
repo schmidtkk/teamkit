@@ -1,0 +1,20 @@
+--- a/src/teamkit.py
++++ b/src/teamkit.py
+@@ cmd_validate
+-    parser.add_argument("--target-dir", default=".")
++    parser.add_argument("--target-dir", default=".")
++    parser.add_argument("--json", action="store_true",
++                        help="Print machine-readable JSON output.")
+@@ cmd_validate body
+-    return 1 if any_error else 0
++    if args.json:
++        print(json.dumps({"ok": not any_error, "errors": collected_errors}))
++    return 1 if any_error else 0
+--- a/tests/test_teamkit_cli.py
++++ b/tests/test_teamkit_cli.py
+@@
++def test_validate_json_output():
++    proc = run_cli(["validate", "--json"])
++    data = json.loads(proc.stdout)
++    assert "ok" in data
++    assert proc.returncode == 0

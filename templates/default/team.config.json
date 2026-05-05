@@ -1,0 +1,70 @@
+{
+  "version": "v0",
+  "team": {
+    "name": "default",
+    "description": "Default 4-role explainable agent team installed by teamkit init default."
+  },
+  "members": [
+    {
+      "role": "coordinator",
+      "agent": "team-coordinator",
+      "enabled": true,
+      "cardOwnership": ["intent", "plan", "handoff"],
+      "responsibilities": ["decompose", "plan", "route", "heartbeat", "handoff"],
+      "model": "sonnet",
+      "permissionMode": "default"
+    },
+    {
+      "role": "implementer",
+      "agent": "team-implementer",
+      "enabled": true,
+      "cardOwnership": ["change"],
+      "responsibilities": ["edit", "self-check", "diff-evidence"],
+      "model": "sonnet",
+      "permissionMode": "acceptEdits"
+    },
+    {
+      "role": "reviewer",
+      "agent": "team-reviewer",
+      "enabled": true,
+      "cardOwnership": ["risk", "decision"],
+      "responsibilities": ["spec-review", "risk-review", "drift-check"],
+      "model": "sonnet",
+      "permissionMode": "default"
+    },
+    {
+      "role": "tester",
+      "agent": "team-tester",
+      "enabled": true,
+      "cardOwnership": ["test"],
+      "responsibilities": ["test", "evidence", "unverified-items"],
+      "model": "sonnet",
+      "permissionMode": "default"
+    }
+  ],
+  "cards": {
+    "required": ["intent", "plan", "change", "decision", "risk", "test", "handoff"],
+    "strict": true
+  },
+  "evidence": {
+    "required": ["diff", "test-output", "git-status"],
+    "allowUnverifiedNotes": true
+  },
+  "gates": {
+    "missingCards": "fail",
+    "changeOutsidePlan": "fail",
+    "missingTestEvidence": "fail",
+    "riskBlocking": "fail",
+    "missingDecisionCard": "warn"
+  },
+  "heartbeat": {
+    "enabled": true,
+    "coordinatorRole": "coordinator",
+    "stages": ["intent", "plan", "change", "test", "review", "handoff"]
+  },
+  "hooks": {
+    "enabled": true,
+    "provider": "claude-code",
+    "registry": ".claude/teamkit/hooks.json"
+  }
+}

@@ -1,0 +1,6 @@
+On branch feat/teamkit-validate-json
+Changes not staged for commit:
+  modified:   src/teamkit.py
+  modified:   tests/test_teamkit_cli.py
+
+no changes added to commit (use "git add" and/or "git commit -a")

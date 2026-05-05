@@ -265,7 +265,7 @@ try:
     check("uninstall exits 0", r.returncode == 0, r.stderr)
     check("uninstall mentions dry-run", "dry-run" in r.stdout.lower(),
           f"stdout: {r.stdout}")
-    check("uninstall lists 5 files to remove", "5 file(s) would be removed" in r.stdout,
+    check("uninstall lists 6 files to remove", "6 file(s) would be removed" in r.stdout,
           f"stdout: {r.stdout}")
     check("uninstall mentions manifest", "manifest.json" in r.stdout)
     check("uninstall mentions PRUNE for .claude/agents", ".claude/agents" in r.stdout)

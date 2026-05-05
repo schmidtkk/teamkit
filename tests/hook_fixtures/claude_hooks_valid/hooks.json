@@ -1,0 +1,54 @@
+{
+  "version": "v0",
+  "events": {
+    "coordinator.intent.opened": {
+      "description": "Intent card created and confirmed by coordinator.",
+      "requires": [],
+      "handlers": [],
+      "requiredCards": ["intent"],
+      "requiredFiles": []
+    },
+    "coordinator.plan.ready": {
+      "description": "Plan card confirmed; no edits should have happened yet.",
+      "requires": ["coordinator.intent.opened"],
+      "handlers": [],
+      "requiredCards": ["plan"],
+      "requiredFiles": []
+    },
+    "implementer.change.applied": {
+      "description": "Implementer wrote the change card and a diff.",
+      "requires": ["coordinator.plan.ready"],
+      "handlers": [],
+      "requiredCards": ["change"],
+      "requiredFiles": ["evidence/diff.patch"]
+    },
+    "tester.test.verified": {
+      "description": "Tester ran tests and attached output.",
+      "requires": ["implementer.change.applied"],
+      "handlers": [],
+      "requiredCards": ["test"],
+      "requiredFiles": ["evidence/test-output.txt"]
+    },
+    "reviewer.risk.reviewed": {
+      "description": "Reviewer wrote the risk card after reading the diff.",
+      "requires": ["tester.test.verified"],
+      "handlers": [],
+      "requiredCards": ["risk"],
+      "requiredFiles": []
+    },
+    "reviewer.decision.ready": {
+      "description": "Reviewer confirmed the decision card.",
+      "requires": ["reviewer.risk.reviewed"],
+      "handlers": [],
+      "requiredCards": ["decision"],
+      "requiredFiles": []
+    },
+    "coordinator.handoff.ready": {
+      "description": "Coordinator wrote the handoff card; ready for human review.",
+      "requires": ["reviewer.decision.ready"],
+      "handlers": [],
+      "requiredCards": ["handoff"],
+      "requiredFiles": []
+    }
+  }
+}

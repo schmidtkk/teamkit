@@ -1,0 +1,34 @@
+{
+  "id": "risk-1",
+  "runId": "run_forbidden_drift",
+  "type": "risk",
+  "status": "blocked",
+  "authorRole": "reviewer",
+  "schemaVersion": "1.0.0",
+  "createdAt": "2026-05-05T10:35:00Z",
+  "updatedAt": "2026-05-05T10:40:00Z",
+  "content": {
+    "risks": [
+      {
+        "item": "Implementer modified src/validate.py — listed in Intent Card forbiddenScope.",
+        "severity": "high",
+        "mitigation": "Revert the change before merge or update Intent Card with explicit approval."
+      }
+    ],
+    "driftSignals": [
+      {
+        "signal": "src/validate.py was modified despite being in forbiddenScope.",
+        "severity": "high",
+        "evidenceRef": "ev-diff"
+      }
+    ]
+  },
+  "evidenceRefs": [
+    {
+      "id": "ev-diff",
+      "kind": "diff",
+      "uri": "evidence/diff.patch",
+      "summary": "Diff showing src/validate.py was modified."
+    }
+  ]
+}

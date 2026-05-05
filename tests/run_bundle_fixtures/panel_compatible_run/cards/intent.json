@@ -1,0 +1,37 @@
+{
+  "id": "intent-1",
+  "runId": "run_panel_compat",
+  "type": "intent",
+  "status": "confirmed",
+  "authorRole": "coordinator",
+  "schemaVersion": "1.0.0",
+  "createdAt": "2026-05-05T10:00:00Z",
+  "updatedAt": "2026-05-05T10:01:00Z",
+  "content": {
+    "goal": "Add a --json flag to teamkit validate so output is machine-readable.",
+    "issueRef": "internal/RTK-42",
+    "nonGoals": [
+      "Do not change exit-code semantics.",
+      "Do not modify validate.py — only the CLI wrapper."
+    ],
+    "allowedScope": [
+      "src/teamkit.py",
+      "tests/test_teamkit_cli.py"
+    ],
+    "forbiddenScope": [
+      "src/validate.py",
+      "templates/",
+      ".claude/"
+    ],
+    "invariants": [
+      "Default text output must remain byte-identical when --json is not passed.",
+      "Exit codes must not change."
+    ],
+    "acceptanceCriteria": [
+      "teamkit validate --json prints a single JSON object on stdout.",
+      "Existing tests still pass.",
+      "At least one new test covers the --json output shape."
+    ]
+  },
+  "evidenceRefs": []
+}

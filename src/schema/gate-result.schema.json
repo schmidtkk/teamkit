@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rtk:gate-result/v1",
+  "title": "RTK Gate Result File",
+  "description": "Top-level shape of .agent-runs/<runId>/gates/gate-results.json. Contains one or more gate results produced by an external runner. RTK validates the file but does not run gates.",
+  "type": "object",
+  "required": ["runId", "schemaVersion", "results"],
+  "additionalProperties": false,
+  "properties": {
+    "runId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Run bundle identifier. Must match run.json#runId."
+    },
+    "schemaVersion": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "description": "Gate result schema version, e.g. '1.0.0'."
+    },
+    "results": {
+      "type": "array",
+      "description": "Gate results. May be empty.",
+      "items": { "$ref": "#/$defs/gateResult" }
+    }
+  },
+  "$defs": {
+    "gateResult": {
+      "type": "object",
+      "required": ["id", "name", "status", "summary"],
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Stable gate identifier within this run, e.g. 'tests', 'merge-ready'."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Human-readable gate name."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pass", "fail", "warn", "skipped"],
+          "description": "Gate outcome."
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "description": "One-line summary of the result."
+        },
+        "evidenceRefs": {
+          "type": "array",
+          "items": { "$ref": "rtk:evidence-ref/v1" }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rtk:card/v1",
+  "title": "RTK Card",
+  "description": "A single explainability card stored at .agent-runs/<runId>/cards/<type>.json. Cards explain agent-team work for human reviewers and a future Agent Panel UI. Validated by src/validate_run_bundle.py.",
+  "type": "object",
+  "required": [
+    "id",
+    "runId",
+    "type",
+    "status",
+    "authorRole",
+    "schemaVersion",
+    "createdAt",
+    "updatedAt",
+    "content",
+    "evidenceRefs"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Stable card identifier within this run bundle."
+    },
+    "runId": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Run bundle identifier. Must match the runId in run.json."
+    },
+    "type": {
+      "type": "string",
+      "enum": ["intent", "plan", "change", "decision", "risk", "test", "handoff"],
+      "description": "Card type. V0 requires exactly one card of each type per run bundle."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "confirmed",
+        "changed",
+        "stale",
+        "superseded",
+        "blocked",
+        "accepted"
+      ],
+      "description": "Lifecycle status of this card."
+    },
+    "authorRole": {
+      "type": "string",
+      "enum": [
+        "coordinator",
+        "implementer",
+        "reviewer",
+        "tester",
+        "integrator",
+        "human"
+      ],
+      "description": "Role that authored or last updated this card."
+    },
+    "schemaVersion": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "description": "Card schema version, e.g. '1.0.0'."
+    },
+    "createdAt": {
+      "type": "string",
+      "minLength": 1,
+      "description": "ISO-8601 timestamp when the card was created."
+    },
+    "updatedAt": {
+      "type": "string",
+      "minLength": 1,
+      "description": "ISO-8601 timestamp when the card was last updated."
+    },
+    "content": {
+      "type": "object",
+      "description": "Card-type-specific content. V0 does not strictly enforce this shape; see docs/protocol/card-protocol.md for suggested shapes."
+    },
+    "evidenceRefs": {
+      "type": "array",
+      "description": "List of evidence references supporting this card. May be empty.",
+      "items": { "$ref": "rtk:evidence-ref/v1" }
+    }
+  }
+}

@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rtk:hook-registry/v1",
+  "title": "RTK Claude Code Hook Registry (V0)",
+  "description": "Repo-local registry that maps Claude Code (or any harness) hook events to deterministic checks RTK runs through src/hook_enforcer.py. Stored at .claude/teamkit/hooks.json. Does not change agent frontmatter; does not write to ~/.claude/teams.",
+  "type": "object",
+  "required": ["version", "events"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "type": "string",
+      "enum": ["v0"],
+      "description": "Hook registry schema version. Only 'v0' is recognised."
+    },
+    "events": {
+      "type": "object",
+      "description": "Map from event id (e.g. 'tester.test.verified') to its rule.",
+      "additionalProperties": { "$ref": "#/$defs/eventRule" },
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[A-Za-z][A-Za-z0-9_.-]*$"
+      }
+    }
+  },
+  "$defs": {
+    "eventRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": "string",
+          "description": "Human-readable description of when this event fires."
+        },
+        "requires": {
+          "type": "array",
+          "description": "List of event ids that MUST be recorded before this event is accepted.",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "handlers": {
+          "type": "array",
+          "description": "Optional shell commands to run after prerequisite checks. Each command runs with cwd=<repo>. A non-zero exit blocks the event.",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "requiredCards": {
+          "type": "array",
+          "description": "List of card names (intent/plan/change/decision/risk/test/handoff) that must already exist as cards/<name>.json in the run bundle before this event is accepted.",
+          "items": { "type": "string", "pattern": "^[A-Za-z0-9_-]+$" }
+        },
+        "requiredFiles": {
+          "type": "array",
+          "description": "List of paths relative to .agent-runs/<runId>/ that must exist before this event is accepted. Absolute paths and '..' segments are rejected.",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

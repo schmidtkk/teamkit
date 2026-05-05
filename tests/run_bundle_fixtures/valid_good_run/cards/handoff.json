@@ -1,0 +1,23 @@
+{
+  "id": "handoff-1",
+  "runId": "run_example_good",
+  "type": "handoff",
+  "status": "confirmed",
+  "authorRole": "coordinator",
+  "schemaVersion": "1.0.0",
+  "createdAt": "2026-05-05T10:42:00Z",
+  "updatedAt": "2026-05-05T10:45:00Z",
+  "content": {
+    "summary": "Added --json flag to teamkit validate; default output unchanged; one new CLI test.",
+    "reviewFocus": [
+      "src/teamkit.py — JSON output branch shape.",
+      "tests/test_teamkit_cli.py — new assertions on JSON keys."
+    ],
+    "mergeRecommendation": "merge",
+    "blockingQuestions": [],
+    "knownLimitations": [
+      "JSON output keys are not yet documented in README."
+    ]
+  },
+  "evidenceRefs": []
+}

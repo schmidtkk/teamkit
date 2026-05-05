@@ -107,14 +107,25 @@ def _safe_target_path(target: Path, rel: str) -> "Path | None":
 # Reuse validate.py logic (import the module at runtime to avoid duplication)
 # ---------------------------------------------------------------------------
 
-def _load_validate_module():
+def _load_sibling_module(module_name: str, filename: str):
+    """Import a sibling Python file from src/ without going through sys.path.
+
+    Keeps the wrapper commands thin: validate-run and score-run reuse the
+    existing scripts' logic instead of duplicating it.
+    """
     import importlib.machinery
     import importlib.util
-    loader = importlib.machinery.SourceFileLoader("validate", str(_SRC_DIR / "validate.py"))
-    spec = importlib.util.spec_from_loader("validate", loader)
+    loader = importlib.machinery.SourceFileLoader(
+        module_name, str(_SRC_DIR / filename)
+    )
+    spec = importlib.util.spec_from_loader(module_name, loader)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+def _load_validate_module():
+    return _load_sibling_module("validate", "validate.py")
 
 
 # ---------------------------------------------------------------------------
@@ -137,6 +148,14 @@ def _init_plan(target: Path) -> "list[tuple[Path, Path, str, str]]":
     for src in sorted(_DEFAULT_TEMPLATE_PROCESS.glob("*.md")):
         dest = process_dest / src.name
         plan.append((src, dest, "process-contract", str(dest.relative_to(target))))
+
+    config_src = _DEFAULT_TEMPLATE_DIR / "team.config.json"
+    if config_src.exists():
+        config_dest = target / ".claude" / "teamkit" / "team.config.json"
+        plan.append(
+            (config_src, config_dest, "config",
+             str(config_dest.relative_to(target)))
+        )
 
     return plan
 
@@ -628,7 +647,15 @@ Constraints:
 - RTK does not create or manage Claude Agent Teams runtime state
 - Do not read, write, or edit ~/.claude/teams
 - Use repo-local roles in .claude/agents/ only
-- No evidence, no pass. No review, no approval. No test output, no verified."""
+- No evidence, no pass. No review, no approval. No test output, no verified.
+
+Run bundle (V0 explainability protocol):
+- Maintain a run bundle at .agent-runs/<runId>/ during the session.
+- Required card types: intent, plan, change, decision, risk, test, handoff.
+- team-coordinator owns intent and handoff; team-implementer owns change;
+  team-reviewer owns risk and the decision-review pass; team-tester owns test.
+- See docs/protocol/run-bundle-protocol.md for the layout, and validate
+  with: python3 src/validate_run_bundle.py .agent-runs/<runId>"""
 
     print(prompt_text)
     print(f"{'─' * 72}")
@@ -1170,6 +1197,124 @@ def cmd_uninstall(args: argparse.Namespace) -> int:
 
 
 # ---------------------------------------------------------------------------
+# Command: validate-run / score-run (thin wrappers for run bundle protocol)
+# ---------------------------------------------------------------------------
+#
+# These commands expose existing scripts under the main `teamkit` CLI so users
+# do not need to know the underlying file paths. The validation / scoring
+# logic lives in src/validate_run_bundle.py and src/explainability_score.py
+# respectively; the standalone scripts continue to work unchanged.
+#
+# Boundary: RTK validates and scores run bundles. RTK does not run agents,
+# does not produce bundles, and does not own the .agent-runs/ directory.
+
+def cmd_validate_run(args: argparse.Namespace) -> int:
+    bundle_dir = Path(args.bundle_dir)
+
+    if not bundle_dir.exists():
+        print(f"ERROR  path not found: {bundle_dir}", file=sys.stderr)
+        return 2
+    if not bundle_dir.is_dir():
+        print(f"ERROR  not a directory: {bundle_dir}", file=sys.stderr)
+        return 2
+
+    mod = _load_sibling_module("validate_run_bundle", "validate_run_bundle.py")
+    result = mod.validate_bundle(bundle_dir)
+    mod._print_result(bundle_dir, result)
+
+    if result.ok:
+        print(f"\nRun bundle valid: {bundle_dir}")
+        return 0
+    print(
+        f"\nRun bundle invalid: {len(result.errors)} error(s) found.",
+        file=sys.stderr,
+    )
+    return 1
+
+
+def cmd_score_run(args: argparse.Namespace) -> int:
+    bundle_dir = Path(args.bundle_dir)
+
+    if not bundle_dir.exists():
+        print(f"ERROR  path not found: {bundle_dir}", file=sys.stderr)
+        return 2
+    if not bundle_dir.is_dir():
+        print(f"ERROR  not a directory: {bundle_dir}", file=sys.stderr)
+        return 2
+
+    mod = _load_sibling_module("explainability_score", "explainability_score.py")
+    score = mod.score_bundle(bundle_dir)
+    mod._print_score(bundle_dir, score)
+    return 0
+
+
+def cmd_config_validate(args: argparse.Namespace) -> int:
+    """Validate <target>/.claude/teamkit/team.config.json."""
+    target = Path(args.target_dir).resolve()
+    if not target.is_dir():
+        print(f"ERROR  target dir not found: {target}", file=sys.stderr)
+        return 2
+
+    mod = _load_sibling_module("validate_team_config", "validate_team_config.py")
+    cfg_path, result = mod.validate_target_dir(target)
+
+    label = "OK " if result.ok else "ERR"
+    print(f"{label}    {cfg_path}")
+    for w in result.warnings:
+        print(f"  WARN  {w}")
+    for e in result.errors:
+        print(f"  ERROR {e}")
+
+    if result.ok:
+        print(f"\nTeam config valid: {cfg_path}")
+        return 0
+    print(
+        f"\nTeam config invalid: {len(result.errors)} error(s) found.",
+        file=sys.stderr,
+    )
+    return 1
+
+
+def cmd_hook_event(args: argparse.Namespace) -> int:
+    """Thin wrapper around src/hook_enforcer.py for Claude Code hooks."""
+    target = Path(args.target_dir).resolve()
+    if not target.is_dir():
+        print(f"ERROR  target dir not found: {target}", file=sys.stderr)
+        return 2
+
+    mod = _load_sibling_module("hook_enforcer", "hook_enforcer.py")
+    code, reason = mod.enforce(
+        target, args.run_id, args.event, args.role, args.stage
+    )
+    if code == 0:
+        print(f"OK       {args.event}: {reason}")
+    else:
+        print(f"BLOCKED  {args.event}: {reason}", file=sys.stderr)
+    return code
+
+
+def cmd_adapter_check(args: argparse.Namespace) -> int:
+    bundle_dir = Path(args.bundle_dir)
+
+    if not bundle_dir.exists():
+        print(f"ERROR  path not found: {bundle_dir}", file=sys.stderr)
+        return 2
+    if not bundle_dir.is_dir():
+        print(f"ERROR  not a directory: {bundle_dir}", file=sys.stderr)
+        return 2
+
+    mod = _load_sibling_module("adapter_check", "adapter_check.py")
+    result = mod.check_adapter_compatibility(bundle_dir)
+    mod._print_report(bundle_dir, result)
+
+    if result.fatal is not None:
+        return 2
+    if not result.levels_satisfied[0]:
+        return 1
+    return 0
+
+
+# ---------------------------------------------------------------------------
 # CLI entry point
 # ---------------------------------------------------------------------------
 
@@ -1189,8 +1334,22 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sub = parser.add_subparsers(dest="command", metavar="COMMAND")
 
+    def _add_target_dir(p: argparse.ArgumentParser) -> None:
+        # Allow `cmd --target-dir DIR` in addition to the top-level form
+        # `--target-dir DIR cmd`. Use SUPPRESS so the subparser does not
+        # clobber a value already set by the top-level parser when the
+        # subcommand is invoked without the flag.
+        p.add_argument(
+            "--target-dir", "-t",
+            metavar="DIR",
+            dest="target_dir",
+            default=argparse.SUPPRESS,
+            help="Target repo directory (default: current directory).",
+        )
+
     # init
     p_init = sub.add_parser("init", help="Install a team template package.")
+    _add_target_dir(p_init)
     p_init.add_argument(
         "template",
         nargs="?",
@@ -1210,22 +1369,25 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     # validate
-    sub.add_parser("validate", help="Validate installed agent templates.")
+    p_validate = sub.add_parser("validate", help="Validate installed agent templates.")
+    _add_target_dir(p_validate)
 
     # spawn-prompt
-    sub.add_parser(
+    p_spawn = sub.add_parser(
         "spawn-prompt",
         help="Print a copy-pasteable Agent Teams launch prompt.",
     )
+    _add_target_dir(p_spawn)
 
     # diff
-    sub.add_parser(
+    p_diff = sub.add_parser(
         "diff",
         help=(
             "Show differences between installed files and current templates. "
             "Detects local edits and available upgrades."
         ),
     )
+    _add_target_dir(p_diff)
 
     # upgrade (dry-run only for now)
     p_upgrade = sub.add_parser(
@@ -1238,12 +1400,14 @@ def build_parser() -> argparse.ArgumentParser:
         default=True,
         help="Preview changes without modifying files (default; --apply not yet supported).",
     )
+    _add_target_dir(p_upgrade)
 
     # uninstall
     p_uninstall = sub.add_parser(
         "uninstall",
         help="Remove installed team template files. Dry-run by default.",
     )
+    _add_target_dir(p_uninstall)
     p_uninstall.add_argument(
         "--dry-run",
         action="store_true",
@@ -1269,6 +1433,73 @@ def build_parser() -> argparse.ArgumentParser:
         help="Back up modified files before removing them.",
     )
 
+    # validate-run (thin wrapper over src/validate_run_bundle.py)
+    p_validate_run = sub.add_parser(
+        "validate-run",
+        help=(
+            "Validate an explainable run bundle directory "
+            "(.agent-runs/<runId>/). RTK does not produce bundles; "
+            "it validates them."
+        ),
+    )
+    p_validate_run.add_argument(
+        "bundle_dir",
+        metavar="PATH",
+        help="Path to the run bundle directory, e.g. .agent-runs/run_001",
+    )
+
+    # score-run (thin wrapper over src/explainability_score.py)
+    p_score_run = sub.add_parser(
+        "score-run",
+        help=(
+            "Print the explainability score and suggested final status for a "
+            "run bundle directory."
+        ),
+    )
+    p_score_run.add_argument(
+        "bundle_dir",
+        metavar="PATH",
+        help="Path to the run bundle directory, e.g. .agent-runs/run_001",
+    )
+
+    # config-validate (thin wrapper over src/validate_team_config.py)
+    p_config_validate = sub.add_parser(
+        "config-validate",
+        help=(
+            "Validate the explicit team configuration at "
+            ".claude/teamkit/team.config.json."
+        ),
+    )
+    _add_target_dir(p_config_validate)
+
+    # hook-event (thin wrapper over src/hook_enforcer.py)
+    p_hook_event = sub.add_parser(
+        "hook-event",
+        help=(
+            "Record a Claude Code hook event for an explainable run "
+            "bundle. Calls src/hook_enforcer.py."
+        ),
+    )
+    _add_target_dir(p_hook_event)
+    p_hook_event.add_argument("--run-id", required=True)
+    p_hook_event.add_argument("--event", required=True)
+    p_hook_event.add_argument("--role", required=True)
+    p_hook_event.add_argument("--stage", required=True)
+
+    # adapter-check (thin wrapper over src/adapter_check.py)
+    p_adapter_check = sub.add_parser(
+        "adapter-check",
+        help=(
+            "Report the highest RTK harness compatibility level a run "
+            "bundle satisfies (Levels 0–4)."
+        ),
+    )
+    p_adapter_check.add_argument(
+        "bundle_dir",
+        metavar="PATH",
+        help="Path to the run bundle directory, e.g. .agent-runs/run_001",
+    )
+
     return parser
 
 
@@ -1292,6 +1523,16 @@ def main(argv: "list[str] | None" = None) -> int:
         return cmd_upgrade(args)
     if args.command == "uninstall":
         return cmd_uninstall(args)
+    if args.command == "validate-run":
+        return cmd_validate_run(args)
+    if args.command == "score-run":
+        return cmd_score_run(args)
+    if args.command == "adapter-check":
+        return cmd_adapter_check(args)
+    if args.command == "hook-event":
+        return cmd_hook_event(args)
+    if args.command == "config-validate":
+        return cmd_config_validate(args)
 
     print(f"ERROR  Unknown command: {args.command}", file=sys.stderr)
     return 2

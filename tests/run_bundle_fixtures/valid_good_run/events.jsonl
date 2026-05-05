@@ -1,0 +1,7 @@
+{"ts":"2026-05-05T10:00:00Z","role":"coordinator","event":"intent.draft"}
+{"ts":"2026-05-05T10:01:00Z","role":"coordinator","event":"intent.confirmed"}
+{"ts":"2026-05-05T10:06:00Z","role":"coordinator","event":"plan.confirmed"}
+{"ts":"2026-05-05T10:30:00Z","role":"implementer","event":"change.confirmed"}
+{"ts":"2026-05-05T10:40:00Z","role":"reviewer","event":"risk.confirmed"}
+{"ts":"2026-05-05T10:40:00Z","role":"tester","event":"test.confirmed"}
+{"ts":"2026-05-05T10:45:00Z","role":"coordinator","event":"handoff.confirmed"}

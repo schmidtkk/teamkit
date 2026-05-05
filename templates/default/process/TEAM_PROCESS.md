@@ -136,6 +136,36 @@ validated by `src/validate_process.py`.
 
 ---
 
+## Explainability Cards (V0)
+
+Agent teams should also maintain a small set of **cards** during a run. Cards
+are a higher-level explanation layer on top of process evidence and live in
+a per-run bundle at `.agent-runs/<runId>/cards/*.json`. See
+`docs/protocol/card-protocol.md` and `docs/protocol/run-bundle-protocol.md`.
+
+Required card types: `intent`, `plan`, `change`, `decision`, `risk`, `test`,
+`handoff`.
+
+Role ownership:
+
+- `team-coordinator` owns the `intent` and `handoff` cards.
+- `team-implementer` owns the `change` card.
+- `team-reviewer` owns the `risk` card and the decision-review pass on the
+  `decision` card.
+- `team-tester` owns the `test` card.
+- A human may confirm or override any card.
+
+`src/validate_run_bundle.py` validates a run bundle's structural and
+cross-card rules. `src/explainability_score.py` reports a suggested final
+status (e.g. `review_ready`, `merge_ready`, `blocked_by_missing_cards`,
+`blocked_by_drift`).
+
+Cards do not replace process evidence. Evidence files in
+`.claude/teamkit/evidence/` remain the record of *what was done*; cards are
+the record of *what it meant*.
+
+---
+
 ## What RTK Does NOT Own
 
 RTK deploys this contract as a template. RTK does not:
