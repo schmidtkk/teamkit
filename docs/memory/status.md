@@ -1,7 +1,56 @@
 # RTK Project Memory
 
 ## Current Status
-Hook failure ROOT CAUSE FOUND + FIXED.
+Hook E2E FULLY GREEN — `hook_claude_e2e_006` PASS, 15/15 checks.
+
+Run 006 (cc launcher, $1.50 budget, 900s timeout) is the first full-green
+hook E2E — all 7 hook events recorded in correct order, all attestations,
+hook-enforcement.json status=pass, validate-run rc=0, score-run merge_ready,
+adapter-check Level 3 Event compatible. See
+`docs/demo/real-claude-code-e2e.md` "2026-05-06 — Run 006" for the record.
+
+The path to green required two settings.example.json fixes after the
+prior session's prompt + matcher fixes (commits 48ef349, 1241eed):
+
+1. **Coordinator events relocated** (run 005 diagnosis). The
+   `team-coordinator` SubagentStop matcher block never fired in
+   `claude --print` mode because the coordinator IS the main agent
+   (only sub-agents spawned via `Agent('team-…')` fire SubagentStop).
+   Moved coordinator.intent.opened + coordinator.plan.ready into the
+   `team-implementer` SubagentStop block, and coordinator.handoff.ready
+   into the `Stop` block (before validators). Kept the team-coordinator
+   block for forward-compat with harnesses that spawn coordinator as a
+   subagent — hook_enforcer is idempotent so duplicate records are no-ops.
+
+2. **Multi-event hooks chained with `&&`** (run 005 → 006 fix). Claude
+   Code runs all `command` entries in a single hook block **in parallel**
+   (empirically: out-of-order `hook_response` events). Two
+   `hook_enforcer.py` calls that both read-modify-write
+   `hook-state.json` race; the second-listed event can fail its
+   prerequisite check before the first-listed has written.
+   Collapsed each multi-event block (team-implementer, team-reviewer,
+   team-coordinator forward-compat, Stop) into a single shell command
+   using `&&` so the chain runs sequentially in one process.
+
+Files changed this session:
+- `templates/default/adapters/claude-code/settings.example.json` — full
+  rewrite per fixes 1 + 2; new `_architecture` note documents the
+  main-agent-as-coordinator pattern + parallel-execution gotcha.
+- `docs/protocol/claude-code-hooks-protocol.md` — replaced the
+  "Coordinator's 1st stop" lifecycle table with the actual
+  team-implementer-records-coordinator-events table; added
+  "Why multi-event hooks are chained with &&" section.
+- `docs/demo/real-claude-code-e2e.md` — added 2026-05-06 Run 006 record
+  with full PASS output and 2-step fix narrative.
+- `hook_enforcer.py`: UNCHANGED. Both the idempotent re-record path
+  and the gate dual-write were already correct. The bug was entirely
+  in the example settings file.
+
+All 4 hook-related test suites still green: test_hook_enforcer (31),
+test_claude_hook_demo (23), test_real_claude_e2e_scripts (85),
+test_demo_harness (35) = 174 tests, 0 failures.
+
+## Previous status (still applies)
 
 Dogfood run (`hook_claude_e2e_001`) showed SubagentStop hooks not firing.
 Root cause: two mismatches:
@@ -313,14 +362,13 @@ upgrade --apply.
 - CI integration
 
 ## Next Recommended Task
-- All open GitHub issues are closed.
-- Run the new --mode auto --hooks with the fixed prompt and settings:
-    bash demos/claude_code_e2e_runner.sh --mode auto --hooks \
-      --run-id hook_claude_e2e_002 --budget-usd 1.00
-  Append results to docs/demo/real-claude-code-e2e.md.
-- Dogfood with a real multi-stage task (not just one-line append) to verify
-  prerequisite chain enforcement end-to-end.
-- Optionally: teamkit config-show and teamkit config-doctor (no GH issue yet).
+- Hook E2E is GREEN (run 006). Suggested next actions:
+  - Commit the settings.example.json fix + protocol-doc update +
+    docs/demo/real-claude-code-e2e.md run-006 record + this status update.
+  - Dogfood with a real multi-stage task (not just one-line append) to
+    verify prerequisite chain enforcement on more complex work.
+  - Optionally: teamkit config-show and teamkit config-doctor (no GH
+    issue yet).
 - Independently, resume v0.2.0-alpha1 mentor re-review track for
   upgrade --apply.
 

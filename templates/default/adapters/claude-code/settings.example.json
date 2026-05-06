@@ -2,35 +2,27 @@
   "_comment": "EXAMPLE ONLY — do not symlink this directly into Claude Code without review. See docs/protocol/claude-code-hooks-protocol.md. RTK does not auto-install Claude Code project settings; copy this into <repo>/.claude/settings.json (or .claude/settings.local.json), adjust matchers to your installed Claude Code version, then commit.",
   "_runId_note": "Replace ${TEAMKIT_RUN_ID} with whichever environment variable or static value your harness uses to identify the active RTK run. The mock demo at demos/mock_claude_hook_run.py exports it explicitly; in a live Claude Code session you can set it via your shell or a startup script.",
   "_matcher_warning": "Verify matcher names against your installed Claude Code version. The SubagentStop 'matcher' field filters by agent 'name' from .claude/agents/<name>.md. Use exact names: team-coordinator, team-implementer, team-tester, team-reviewer. SubagentStop with no matcher fires for ALL subagent completions (use as a catch-all fallback).",
-  "_architecture": "Claude Code Agent Teams fires SubagentStop once per Agent() tool call. Each subagent should write its result card AND any required evidence files BEFORE returning. The coordinator then spawns the next agent. This means when SubagentStop fires for a role, its required files are already on disk and the hook_enforcer check passes.",
+  "_architecture": "When the coordinator runs as the MAIN agent (e.g. `claude --print` with this settings file), its own SubagentStop never fires — only sub-agents spawned via Agent('team-...') fire SubagentStop. Therefore the coordinator's three events (intent.opened, plan.ready, handoff.ready) MUST be recorded by hooks that DO fire in the main-agent case. We do this in two places: (a) the FIRST team-implementer SubagentStop records coordinator.intent.opened + coordinator.plan.ready BEFORE implementer.change.applied; (b) the Stop hook records coordinator.handoff.ready BEFORE running validate-run / score-run / adapter-check. Each multi-event hook is a SINGLE shell command chained with '&&' so the events run sequentially — Claude Code runs hooks within a hook block in PARALLEL, which would race on hook-state.json without chaining. The 'team-coordinator' SubagentStop block is kept for forward-compat with harnesses that DO spawn the coordinator as a subagent — hook_enforcer is idempotent, so duplicate records are no-ops.",
 
   "hooks": {
     "SubagentStop": [
       {
         "matcher": "team-coordinator",
-        "_intent": "Coordinator (main agent) has stopped after a subagent round. Record intent+plan on first return, handoff on final return.",
+        "_intent": "Forward-compat only: fires when a harness spawns the coordinator as an Agent('team-coordinator') subagent. In `claude --print` mode this matcher does NOT fire (coordinator is the main agent). hook_enforcer is idempotent, so when these DO fire they are no-ops if the events were already recorded by team-implementer / Stop. Single chained command so the three events run sequentially.",
         "hooks": [
           {
             "type": "command",
-            "command": "python3 src/hook_enforcer.py --repo . --run-id ${TEAMKIT_RUN_ID} --event coordinator.intent.opened --role coordinator --stage intent"
-          },
-          {
-            "type": "command",
-            "command": "python3 src/hook_enforcer.py --repo . --run-id ${TEAMKIT_RUN_ID} --event coordinator.plan.ready --role coordinator --stage plan"
-          },
-          {
-            "type": "command",
-            "command": "python3 src/hook_enforcer.py --repo . --run-id ${TEAMKIT_RUN_ID} --event coordinator.handoff.ready --role coordinator --stage handoff"
+            "command": "python3 src/hook_enforcer.py --repo . --run-id ${TEAMKIT_RUN_ID} --event coordinator.intent.opened --role coordinator --stage intent && python3 src/hook_enforcer.py --repo . --run-id ${TEAMKIT_RUN_ID} --event coordinator.plan.ready --role coordinator --stage plan && python3 src/hook_enforcer.py --repo . --run-id ${TEAMKIT_RUN_ID} --event coordinator.handoff.ready --role coordinator --stage handoff"
           }
         ]
       },
       {
         "matcher": "team-implementer",
-        "_intent": "Implementer subagent completed. Must have written cards/change.json and evidence/diff.patch before returning.",
+        "_intent": "Implementer subagent completed. Records coordinator.intent.opened + coordinator.plan.ready FIRST as side-effects (since the coordinator runs as the main agent in --print mode and its own SubagentStop never fires), then validates implementer.change.applied. Single chained command so the three events run sequentially without racing on hook-state.json. Required: cards/intent.json, cards/plan.json, cards/change.json, evidence/diff.patch all on disk before this fires.",
         "hooks": [
           {
             "type": "command",
-            "command": "python3 src/hook_enforcer.py --repo . --run-id ${TEAMKIT_RUN_ID} --event implementer.change.applied --role implementer --stage change"
+            "command": "python3 src/hook_enforcer.py --repo . --run-id ${TEAMKIT_RUN_ID} --event coordinator.intent.opened --role coordinator --stage intent && python3 src/hook_enforcer.py --repo . --run-id ${TEAMKIT_RUN_ID} --event coordinator.plan.ready --role coordinator --stage plan && python3 src/hook_enforcer.py --repo . --run-id ${TEAMKIT_RUN_ID} --event implementer.change.applied --role implementer --stage change"
           }
         ]
       },
@@ -46,34 +38,22 @@
       },
       {
         "matcher": "team-reviewer",
-        "_intent": "Reviewer subagent completed. Must have written cards/risk.json and cards/decision.json before returning.",
+        "_intent": "Reviewer subagent completed. Records reviewer.risk.reviewed THEN reviewer.decision.ready in a single chained command so they run sequentially (Claude Code parallelises commands within a hook block, which would race on hook-state.json). Must have written cards/risk.json and cards/decision.json before returning.",
         "hooks": [
           {
             "type": "command",
-            "command": "python3 src/hook_enforcer.py --repo . --run-id ${TEAMKIT_RUN_ID} --event reviewer.risk.reviewed --role reviewer --stage risk"
-          },
-          {
-            "type": "command",
-            "command": "python3 src/hook_enforcer.py --repo . --run-id ${TEAMKIT_RUN_ID} --event reviewer.decision.ready --role reviewer --stage decision"
+            "command": "python3 src/hook_enforcer.py --repo . --run-id ${TEAMKIT_RUN_ID} --event reviewer.risk.reviewed --role reviewer --stage risk && python3 src/hook_enforcer.py --repo . --run-id ${TEAMKIT_RUN_ID} --event reviewer.decision.ready --role reviewer --stage decision"
           }
         ]
       }
     ],
     "Stop": [
       {
-        "_intent": "Top-level session ended. Run RTK bundle validators.",
+        "_intent": "Top-level session ended. Records coordinator.handoff.ready FIRST in a chain with the validators, so validate-run / score-run / adapter-check all observe a passing teamkit-hook-enforcement gate. Single chained command keeps the ordering deterministic — Claude Code parallelises Stop hooks otherwise.",
         "hooks": [
           {
             "type": "command",
-            "command": "python3 src/teamkit.py validate-run .agent-runs/${TEAMKIT_RUN_ID}"
-          },
-          {
-            "type": "command",
-            "command": "python3 src/teamkit.py score-run .agent-runs/${TEAMKIT_RUN_ID}"
-          },
-          {
-            "type": "command",
-            "command": "python3 src/teamkit.py adapter-check .agent-runs/${TEAMKIT_RUN_ID}"
+            "command": "python3 src/hook_enforcer.py --repo . --run-id ${TEAMKIT_RUN_ID} --event coordinator.handoff.ready --role coordinator --stage handoff && python3 src/teamkit.py validate-run .agent-runs/${TEAMKIT_RUN_ID} && python3 src/teamkit.py score-run .agent-runs/${TEAMKIT_RUN_ID} && python3 src/teamkit.py adapter-check .agent-runs/${TEAMKIT_RUN_ID}"
           }
         ]
       }

@@ -93,24 +93,60 @@ templates/default/adapters/claude-code/settings.example.json
 ### SubagentStop lifecycle — one fire per Agent() call
 
 Claude Code Agent Teams fires `SubagentStop` **once per `Agent()` tool call**,
-not once per role transition. RTK's 7-event lifecycle must be recorded
-across multiple `SubagentStop` firings using this pattern:
+not once per role transition. Critically, in `claude --print` mode the
+coordinator IS the main agent — it is not spawned via `Agent()` — so its
+own `SubagentStop` **does not fire**. Only sub-agents spawned via
+`Agent('team-...')` fire `SubagentStop`.
 
-| When SubagentStop fires | What to record |
+RTK's 7-event lifecycle is recorded across these firings:
+
+| Hook fire | What to record |
 |---|---|
-| Coordinator's 1st stop (after spawning implementer) | `coordinator.intent.opened` + `coordinator.plan.ready` |
-| Implementer stops | `implementer.change.applied` |
-| Tester stops | `tester.test.verified` |
-| Reviewer stops | `reviewer.risk.reviewed` + `reviewer.decision.ready` |
-| Coordinator's final stop (Stop event) | `coordinator.handoff.ready` |
+| 1st SubagentStop (matcher `team-implementer`) | `coordinator.intent.opened` + `coordinator.plan.ready` + `implementer.change.applied` |
+| SubagentStop (matcher `team-tester`) | `tester.test.verified` |
+| SubagentStop (matcher `team-reviewer`) | `reviewer.risk.reviewed` + `reviewer.decision.ready` |
+| Stop (top-level main agent stops) | `coordinator.handoff.ready` (then validate-run / score-run / adapter-check) |
+
+The first three coordinator events are recorded as **side effects** of the
+implementer's `SubagentStop`: by the time the coordinator spawns the
+implementer, intent and plan cards must already exist on disk, so the
+`requiredCards` checks for `coordinator.intent.opened` and
+`coordinator.plan.ready` pass. The handoff event is recorded by the `Stop`
+hook (after all subagents have returned) **before** the validators run, so
+`validate-run` observes a passing `teamkit-hook-enforcement` gate.
 
 **Each subagent must write its result card AND any required evidence files
 before returning.** When `SubagentStop` fires, all files are already on disk
 and the `requiredFiles` check in `hook_enforcer.py` passes.
 
-The coordinator's own `SubagentStop` fires after it receives a subagent's
-result — so it can record events for its own stages after the subagent
-work is confirmed.
+The `team-coordinator` `SubagentStop` matcher block in
+`settings.example.json` is kept for forward-compat with harnesses that DO
+spawn the coordinator as a subagent (e.g. nested Agent Teams). Because
+`hook_enforcer` is idempotent, those duplicate records are no-ops in the
+main-agent case.
+
+### Why multi-event hooks are chained with `&&`
+
+Claude Code runs all `command` entries inside a single hook block **in
+parallel** — empirically observed in the auto-run stream as out-of-order
+`hook_response` events. Two `hook_enforcer.py` calls that both
+read-modify-write `hook-state.json` will race: the second-listed event
+can check prerequisites before the first-listed has written them, and
+fail with `missing prerequisite hooks: …`.
+
+The example settings therefore combine multi-event hook entries into a
+single chained shell command using `&&`:
+
+```
+python3 src/hook_enforcer.py … --event A &&
+python3 src/hook_enforcer.py … --event B &&
+python3 src/hook_enforcer.py … --event C
+```
+
+The shell runs the chain sequentially in one process, so each
+`hook_enforcer` invocation sees the state that the previous one wrote.
+Failure short-circuits — if `A` fails, `B` and `C` are skipped, which is
+the intended gating behaviour.
 
 ### Why PostToolUse is not used for handoff
 

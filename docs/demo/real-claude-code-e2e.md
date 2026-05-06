@@ -259,6 +259,74 @@ subagent names that the MiniMax model used internally. The stream shows
    `$1.00` (already the default in the runner). Set `--budget-usd 1.00`
    for real runs.
 
+### 2026-05-06 — Run 006 — full hook chain green
+
+**With hooks, auto, `$1.50` budget, `cc` launcher**
+
+```
+Target   : /tmp/rtk-claude-e2e-hook_claude_e2e_006
+Mode     : --mode auto --hooks
+Budget   : --budget-usd 1.50
+Timeout  : 900s
+Launcher : cc && claude (Anthropic claude via ccswitch)
+Command  : bash demos/claude_code_e2e_runner.sh --mode auto --hooks
+            --run-id hook_claude_e2e_006 --claude-prefix "cc &&"
+            --budget-usd 1.50 --timeout-seconds 900
+```
+
+**Result: PASS — all 15 checks green**
+
+```
+E2E ANALYSIS: PASS  (15 checks, 0 failures)
+  PASS   claude session: rc=0; 188 valid stream events
+  PASS   bundle exists
+  PASS   all 7 cards present (7/7)
+  PASS   card runIds match run.json
+  PASS   required evidence files present
+  PASS   gate-results.json runId matches
+  PASS   teamkit validate-run: rc=0
+  PASS   teamkit score-run: suggested status: merge_ready
+  PASS   teamkit adapter-check: Level 3 Event compatible
+  PASS   hook-state.json present
+  PASS   all 7 hook events recorded in hook-state: in correct order
+  PASS   attestations directory has 7 entries
+  PASS   hook-enforcement.json status: pass
+  PASS   gate-results.json contains teamkit-hook-enforcement
+  PASS   stream-json contains hook lifecycle events
+```
+
+This is the first full-green hook E2E. Two fixes had to land between
+runs 002–005 and 006:
+
+1. **Coordinator events relocated.** The original
+   `templates/default/adapters/claude-code/settings.example.json` recorded
+   coordinator events from a `SubagentStop` block with `matcher:
+   "team-coordinator"`. That matcher never fires when the coordinator runs
+   as the **main** agent (the `claude --print` case) — only sub-agents
+   spawned via `Agent('team-…')` fire SubagentStop. The fix records
+   `coordinator.intent.opened` and `coordinator.plan.ready` from the
+   first `team-implementer` SubagentStop (intent + plan cards exist by
+   then), and `coordinator.handoff.ready` from the `Stop` hook before the
+   validators run. The `team-coordinator` block is kept as forward-compat
+   for harnesses that DO spawn the coordinator as a subagent —
+   `hook_enforcer` is idempotent so duplicate fires are no-ops.
+
+2. **Multi-event hooks chained with `&&`.** Run 005 uncovered that
+   Claude Code runs all `command` entries in a single hook block **in
+   parallel** (out-of-order `hook_response` events). Two
+   `hook_enforcer.py` calls that both read-modify-write
+   `hook-state.json` race: the second-listed event can check
+   prerequisites before the first-listed has written. The reviewer's
+   two-command block hit this race in run 005
+   (`reviewer.decision.ready` blocked because `reviewer.risk.reviewed`
+   wasn't yet recorded). The fix collapses each multi-event block into a
+   single shell command using `&&`, so the chain runs sequentially in
+   one process.
+
+`hook_enforcer.py` itself was unchanged across these fixes — both the
+idempotent re-record path and the gate dual-write were already correct.
+The bug was entirely in the example settings file.
+
 ### Earlier records
 
 - `751c729 docs(dogfood): record real Claude Code E2E acceptance — partial,
