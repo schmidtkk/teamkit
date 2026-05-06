@@ -1,5 +1,5 @@
 {
-  "_comment": "Marketplace manifest for the teamkit Claude Code plugin. Plugin source lives in this same repo at plugins/teamkit-plugin/, referenced via the git-subdir source type. Update `repo` to your actual GitHub <owner>/<name> before publishing — the placeholder below mirrors the plugin's plugin.json.repository field.",
+  "_comment": "Marketplace manifest for the teamkit Claude Code plugin. Plugin source lives in this same repo at plugins/teamkit-plugin/, referenced via the git-subdir source type. Update `url` to your actual GitHub repo URL before publishing. Verified field name (url, not repo) per https://code.claude.com/docs/en/plugin-marketplaces and real entries in anthropics/claude-plugins-official.",
   "name": "teamkit-marketplace",
   "owner": {
     "name": "TeamKit Maintainers"
@@ -21,7 +21,7 @@
       ],
       "source": {
         "source": "git-subdir",
-        "repo": "anthropics/teamkit",
+        "url": "https://github.com/anthropics/teamkit",
         "path": "plugins/teamkit-plugin",
         "ref": "main"
       }
