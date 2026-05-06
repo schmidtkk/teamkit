@@ -44,6 +44,10 @@
 #                            Default: ""
 #   --no-bashrc              Do not source ~/.bashrc in the rendered
 #                            command (default: bashrc IS sourced).
+#   --budget-usd <amt>       Cost cap for --mode auto (passed to claude
+#                            --max-budget-usd). Default: 1.00.
+#   --timeout-seconds <n>    Max wall time for the claude session in
+#                            --mode auto. Default: 600 (10 min).
 #   --prepare-only           Stop after preparing the repo. Do not print
 #                            the manual instructions or run the launcher.
 #                            (Used by the test suite.)
@@ -52,7 +56,7 @@
 set -euo pipefail
 
 print_help() {
-  sed -n '2,55p' "${BASH_SOURCE[0]}" | sed 's/^#\s\?//'
+  sed -n '2,60p' "${BASH_SOURCE[0]}" | sed 's/^#\s\?//'
 }
 
 # --- defaults ---
@@ -69,6 +73,8 @@ CLAUDE_CMD_DEFAULT="ccsp"
 CLAUDE_SUFFIX_DEFAULT=""
 CLAUDE_PREFIX="$CLAUDE_PREFIX_DEFAULT"
 CLAUDE_CMD="$CLAUDE_CMD_DEFAULT"
+BUDGET_USD="1.00"
+TIMEOUT_SECONDS="600"
 CLAUDE_SUFFIX="$CLAUDE_SUFFIX_DEFAULT"
 SOURCE_BASHRC=1
 
@@ -84,6 +90,8 @@ while [ $# -gt 0 ]; do
     --claude-cmd)      CLAUDE_CMD="${2:?--claude-cmd needs a value}"; shift 2 ;;
     --claude-suffix)   CLAUDE_SUFFIX="${2-}"; shift 2 ;;
     --no-bashrc)       SOURCE_BASHRC=0; shift ;;
+    --budget-usd)      BUDGET_USD="${2:?--budget-usd needs a value}"; shift 2 ;;
+    --timeout-seconds) TIMEOUT_SECONDS="${2:?--timeout-seconds needs a value}"; shift 2 ;;
     --prepare-only)    PREPARE_ONLY=1; shift ;;
     --no-clean)        NO_CLEAN=1; shift ;;
     -h|--help)         print_help; exit 0 ;;
@@ -302,43 +310,192 @@ case "$MODE" in
     exit 0
     ;;
   auto)
-    if ! command -v "$CLAUDE_CMD" >/dev/null 2>&1; then
-      echo "WARN   --mode auto requested, but '$CLAUDE_CMD' is not on PATH."
+    # --mode auto is FULLY automated:
+    #   1. captures the full claude session (stream-json + hook events)
+    #      under <target>/.e2e/
+    #   2. runs validate-run / score-run / adapter-check
+    #   3. invokes demos/analyze_claude_code_e2e.py to produce a
+    #      report.md + report.json + a single PASS/FAIL exit code.
+    #
+    # We deliberately use the bare `claude` binary here (NOT the user's
+    # interactive `ccsp` alias) because:
+    #   - aliases don't expand in non-interactive `bash -c`
+    #   - --print / --output-format stream-json are claude flags, not
+    #     ccsp wrapper flags
+    # The launcher prefix (e.g. `minimax &&`) is still preserved by
+    # render_launch_command — only the command name is forced to claude.
+    AUTO_LAUNCHER="claude"
+    if ! command -v "$AUTO_LAUNCHER" >/dev/null 2>&1; then
+      echo "WARN   --mode auto requires '$AUTO_LAUNCHER' on PATH; not found."
       echo "       Falling back to manual instructions."
       print_manual_instructions
       exit 0
     fi
-    HELP_OUT="$($CLAUDE_CMD --help 2>&1 || true)"
-    AUTO_FLAG=""
-    if   echo "$HELP_OUT" | grep -qE '(^|[[:space:]])--print([[:space:]]|$)'; then
-      AUTO_FLAG="--print"
-    elif echo "$HELP_OUT" | grep -qE '(^|[[:space:]])-p([[:space:]]|,|$)'; then
-      AUTO_FLAG="-p"
-    fi
-    if [ -z "$AUTO_FLAG" ]; then
-      echo "WARN   No supported non-interactive flag (--print / -p) detected"
-      echo "       in '$CLAUDE_CMD --help'. Falling back to manual instructions."
+    HELP_OUT="$($AUTO_LAUNCHER --help 2>&1 || true)"
+    if ! echo "$HELP_OUT" | grep -qE '(^|[[:space:]])--print([[:space:]]|$)'; then
+      echo "WARN   '$AUTO_LAUNCHER --help' does not advertise --print."
+      echo "       Falling back to manual instructions."
       print_manual_instructions
       exit 0
     fi
+    HAS_STREAM_JSON=0
+    if echo "$HELP_OUT" | grep -qE '\bstream-json\b'; then
+      HAS_STREAM_JSON=1
+    fi
+    HAS_HOOK_EVENTS=0
+    if echo "$HELP_OUT" | grep -qE '\b--include-hook-events\b'; then
+      HAS_HOOK_EVENTS=1
+    fi
+    HAS_BUDGET=0
+    if echo "$HELP_OUT" | grep -qE '\b--max-budget-usd\b'; then
+      HAS_BUDGET=1
+    fi
+    HAS_DSP=0
+    if echo "$HELP_OUT" | grep -qE '\b--dangerously-skip-permissions\b'; then
+      HAS_DSP=1
+    fi
+    HAS_ADD_DIR=0
+    if echo "$HELP_OUT" | grep -qE '\b--add-dir\b'; then
+      HAS_ADD_DIR=1
+    fi
+    HAS_SETTINGS=0
+    if echo "$HELP_OUT" | grep -qE '\B--settings\b'; then
+      HAS_SETTINGS=1
+    fi
 
-    # Render the auto command — keep prefix/suffix semantics intact.
-    # The prompt is single-quoted; embedded single quotes in the prompt
-    # are escaped via the standard '\'' close-open trick.
-    ESCAPED_PROMPT="${PROMPT_FOR_USER//\'/\'\\\'\'}"
-    AUTO_CMD="$(render_launch_command " $AUTO_FLAG '$ESCAPED_PROMPT'")"
+    E2E_DIR="$TARGET_DIR/.e2e"
+    mkdir -p "$E2E_DIR"
 
-    echo "Detected non-interactive flag on $CLAUDE_CMD: $AUTO_FLAG"
-    echo "Auto command (cwd=$TARGET_DIR):"
-    echo "  $AUTO_CMD"
-    (cd "$TARGET_DIR" && bash -c "$AUTO_CMD")
+    # Build claude args defensively — only add a flag if the installed
+    # claude advertises it. This keeps auto mode forward/backward compatible
+    # across Claude Code versions.
+    CLAUDE_ARGS=( --print )
+    if [ "$HAS_STREAM_JSON" = "1" ]; then
+      CLAUDE_ARGS+=( --output-format stream-json --verbose )
+      if [ "$HAS_HOOK_EVENTS" = "1" ]; then
+        CLAUDE_ARGS+=( --include-hook-events )
+      fi
+    fi
+    if [ "$HAS_DSP" = "1" ]; then
+      CLAUDE_ARGS+=( --dangerously-skip-permissions )
+    fi
+    if [ "$HAS_ADD_DIR" = "1" ]; then
+      CLAUDE_ARGS+=( --add-dir "$TARGET_DIR" )
+    fi
+    if [ "$HAS_BUDGET" = "1" ]; then
+      CLAUDE_ARGS+=( --max-budget-usd "$BUDGET_USD" )
+    fi
+    if [ "$HOOKS" = "1" ] && [ "$HAS_SETTINGS" = "1" ]; then
+      CLAUDE_ARGS+=( --settings "$TARGET_DIR/.claude/settings.local.json" )
+    fi
+    CLAUDE_ARGS+=( "$PROMPT_FOR_USER" )
+
+    # Render argv as a quoted shell string for `bash -c`. Use `printf %q`
+    # so embedded quotes/newlines in the prompt survive intact.
+    QUOTED_ARGS=""
+    for a in "${CLAUDE_ARGS[@]}"; do
+      QUOTED_ARGS+=" $(printf '%q' "$a")"
+    done
+
+    # Pre-launch line: source bashrc (for proxy etc), apply optional prefix
+    # (e.g. `minimax`). Then invoke claude directly.
+    BASHRC_LINE=""
+    if [ "$SOURCE_BASHRC" = "1" ]; then
+      BASHRC_LINE='source ~/.bashrc >/dev/null 2>&1 || true; '
+    fi
+    PREFIX_LINE=""
+    if [ -n "$CLAUDE_PREFIX" ]; then
+      # Strip a trailing '&&' so we can chain with our own claude invocation.
+      PREFIX_LINE="$(echo -n "$CLAUDE_PREFIX" | sed 's/[[:space:]]*&&[[:space:]]*$//')"
+      if [ -n "$PREFIX_LINE" ]; then
+        PREFIX_LINE="$PREFIX_LINE && "
+      fi
+    fi
+    AUTO_CMD="${BASHRC_LINE}${PREFIX_LINE}claude${QUOTED_ARGS}"
+    if [ -n "$CLAUDE_SUFFIX" ]; then
+      AUTO_CMD+=" $CLAUDE_SUFFIX"
+    fi
+
+    {
+      echo "# Rendered claude command for --mode auto"
+      echo "# Generated: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      echo "# cwd: $TARGET_DIR"
+      echo "$AUTO_CMD"
+    } > "$E2E_DIR/claude-cmd"
+
+    HOOKS_FLAG_FOR_VAL=""
+    if [ "$HOOKS" = "1" ]; then HOOKS_FLAG_FOR_VAL=" --hooks"; fi
+
+    echo
+    echo "============================================================"
+    echo "  Auto mode — running claude non-interactively"
+    echo "============================================================"
+    echo
+    echo "Detected claude flags:"
+    echo "  --print              : yes"
+    echo "  --output-format stream-json : $([ "$HAS_STREAM_JSON" = "1" ] && echo yes || echo no)"
+    echo "  --include-hook-events       : $([ "$HAS_HOOK_EVENTS" = "1" ] && echo yes || echo no)"
+    echo "  --max-budget-usd            : $([ "$HAS_BUDGET" = "1" ] && echo "yes (cap=\$$BUDGET_USD)" || echo no)"
+    echo "  --dangerously-skip-permissions: $([ "$HAS_DSP" = "1" ] && echo yes || echo no)"
+    echo "  --add-dir                   : $([ "$HAS_ADD_DIR" = "1" ] && echo yes || echo no)"
+    if [ "$HOOKS" = "1" ]; then
+      echo "  --settings (for hook config): $([ "$HAS_SETTINGS" = "1" ] && echo yes || echo no)"
+    fi
+    echo
+    echo "Capturing:"
+    echo "  $E2E_DIR/claude-stream.jsonl"
+    echo "  $E2E_DIR/claude-stderr.log"
+    echo "  $E2E_DIR/claude-rc"
+    echo
+    echo "Timeout: ${TIMEOUT_SECONDS}s. Budget cap: \$${BUDGET_USD}."
+    echo
+
+    # Run claude with timeout, capturing stdout/stderr separately.
+    set +e
+    timeout --foreground --signal=TERM "${TIMEOUT_SECONDS}s" \
+      bash -c "cd $(printf '%q' "$TARGET_DIR") && $AUTO_CMD" \
+        > "$E2E_DIR/claude-stream.jsonl" \
+        2> "$E2E_DIR/claude-stderr.log"
     AUTO_RC=$?
+    set -e
+    echo "$AUTO_RC" > "$E2E_DIR/claude-rc"
+    echo "claude exited with rc=$AUTO_RC"
+    if [ "$AUTO_RC" -eq 124 ]; then
+      echo "  (rc=124 = timeout reached after ${TIMEOUT_SECONDS}s)"
+    fi
     echo
-    echo "$CLAUDE_CMD exited with rc=$AUTO_RC"
+
+    # Run the file-level validator and capture its log too. This is
+    # informational; the analyzer below will re-run validate-run/score-run/
+    # adapter-check itself and synthesise the final verdict.
+    set +e
+    bash "$RTK_REPO/demos/validate_claude_code_e2e.sh" \
+        "$TARGET_DIR" "$RUN_ID"$HOOKS_FLAG_FOR_VAL \
+        > "$E2E_DIR/validate.log" 2>&1
+    set -e
+    echo "validate_claude_code_e2e.sh log: $E2E_DIR/validate.log"
     echo
-    echo "Now running deterministic post-run validation:"
-    echo "  $VALIDATOR_CMD"
+
+    # Run the analyzer — this is the source of the final verdict + report.
+    ANALYZER_ARGS=( --target-dir "$TARGET_DIR" --run-id "$RUN_ID" --rtk-repo "$RTK_REPO" )
+    if [ "$HOOKS" = "1" ]; then
+      ANALYZER_ARGS+=( --hooks )
+    fi
+    set +e
+    python3 "$RTK_REPO/demos/analyze_claude_code_e2e.py" "${ANALYZER_ARGS[@]}"
+    ANALYZER_RC=$?
+    set -e
+
     echo
-    eval "$VALIDATOR_CMD"
+    echo "============================================================"
+    if [ "$ANALYZER_RC" -eq 0 ]; then
+      echo "  E2E AUTO RESULT: PASS"
+    else
+      echo "  E2E AUTO RESULT: FAIL"
+    fi
+    echo "  Full report: $E2E_DIR/report.md"
+    echo "  JSON report: $E2E_DIR/report.json"
+    echo "============================================================"
+    exit $ANALYZER_RC
     ;;
 esac

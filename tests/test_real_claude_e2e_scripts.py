@@ -391,6 +391,258 @@ check("validator with bad run id exits 2", p.returncode == 2,
 
 
 # ---------------------------------------------------------------------------
+section("Runner — auto mode help / new flags wired")
+# ---------------------------------------------------------------------------
+
+p = run_runner("--help")
+check("runner --help mentions --budget-usd", "--budget-usd" in p.stdout)
+check("runner --help mentions --timeout-seconds", "--timeout-seconds" in p.stdout)
+help_norm = " ".join(p.stdout.split())
+check(
+    "runner --help describes --mode auto as full automation",
+    ("manual|auto" in help_norm or "--mode auto" in help_norm)
+    and ("interactively" in help_norm.lower()
+         or "--print" in help_norm),
+    p.stdout,
+)
+
+
+# ---------------------------------------------------------------------------
+section("Analyzer — script exists and --help works")
+# ---------------------------------------------------------------------------
+
+ANALYZER = ROOT / "demos" / "analyze_claude_code_e2e.py"
+check("analyzer script exists", ANALYZER.is_file())
+
+p = subprocess.run(
+    [sys.executable, str(ANALYZER), "--help"],
+    capture_output=True, text=True,
+)
+check("analyzer --help exits 0", p.returncode == 0,
+      f"stdout={p.stdout}\nstderr={p.stderr}")
+check("analyzer --help mentions --target-dir + --run-id + --hooks",
+      all(s in p.stdout for s in ("--target-dir", "--run-id", "--hooks")))
+
+
+def run_analyzer(*args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [sys.executable, str(ANALYZER)] + list(args),
+        capture_output=True, text=True,
+    )
+
+
+# ---------------------------------------------------------------------------
+section("Analyzer — PASS on a clean mock_harness bundle (no hooks, no session)")
+# ---------------------------------------------------------------------------
+
+target = make_target()
+try:
+    subprocess.run(
+        [sys.executable, str(TEAMKIT), "init", "default",
+         "--target-dir", str(target)],
+        capture_output=True, check=True,
+    )
+    subprocess.run(
+        [sys.executable, str(MOCK_HARNESS),
+         "--target-dir", str(target), "--run-id", "an_pass_001"],
+        capture_output=True, check=True,
+    )
+
+    p = run_analyzer("--target-dir", str(target), "--run-id", "an_pass_001")
+    check("analyzer PASS on mock_harness bundle (no hooks)",
+          p.returncode == 0, f"stdout={p.stdout}\nstderr={p.stderr}")
+    check("analyzer prints 'E2E ANALYSIS: PASS'",
+          "E2E ANALYSIS: PASS" in p.stdout)
+    check("analyzer wrote .e2e/report.md",
+          (target / ".e2e" / "report.md").is_file())
+    check("analyzer wrote .e2e/report.json",
+          (target / ".e2e" / "report.json").is_file())
+
+    # Validate JSON shape
+    data = json.loads((target / ".e2e" / "report.json").read_text(encoding="utf-8"))
+    check("report.json has overallOk=true",
+          data.get("overallOk") is True, str(data)[:300])
+    check("report.json has 'checks' list",
+          isinstance(data.get("checks"), list) and len(data["checks"]) > 0)
+    check("report.json marks no-hooks correctly",
+          data.get("hooksMode") is False)
+    check("report.json captured no claude session in this mode",
+          data.get("stream", {}).get("present") is False)
+finally:
+    cleanup(target)
+
+
+# ---------------------------------------------------------------------------
+section("Analyzer — FAIL with --hooks expected but no hook artifacts present")
+# ---------------------------------------------------------------------------
+
+target = make_target()
+try:
+    subprocess.run(
+        [sys.executable, str(TEAMKIT), "init", "default",
+         "--target-dir", str(target)],
+        capture_output=True, check=True,
+    )
+    subprocess.run(
+        [sys.executable, str(MOCK_HARNESS),
+         "--target-dir", str(target), "--run-id", "an_no_hooks_001"],
+        capture_output=True, check=True,
+    )
+    p = run_analyzer(
+        "--target-dir", str(target),
+        "--run-id", "an_no_hooks_001",
+        "--hooks",
+    )
+    check("analyzer FAIL when --hooks but no runtime",
+          p.returncode == 1, f"stdout={p.stdout}\nstderr={p.stderr}")
+    check("analyzer reports hook-state.json missing diagnosis",
+          "hook configuration failure" in p.stdout
+          or "hook-state.json" in p.stdout, p.stdout[-600:])
+    data = json.loads((target / ".e2e" / "report.json").read_text(encoding="utf-8"))
+    check("report.json has overallOk=false", data.get("overallOk") is False)
+finally:
+    cleanup(target)
+
+
+# ---------------------------------------------------------------------------
+section("Analyzer — PASS with --hooks when full hook chain has been recorded")
+# ---------------------------------------------------------------------------
+
+target = make_target()
+try:
+    subprocess.run(
+        [sys.executable, str(TEAMKIT), "init", "default",
+         "--target-dir", str(target)],
+        capture_output=True, check=True,
+    )
+    subprocess.run(
+        [sys.executable, str(MOCK_HARNESS),
+         "--target-dir", str(target), "--run-id", "an_hook_pass_001"],
+        capture_output=True, check=True,
+    )
+    # Install hook registry and drive hook_enforcer through the 7-event chain
+    HOOKS_REGISTRY = ROOT / "tests" / "hook_fixtures" / "claude_hooks_valid" / "hooks.json"
+    (target / ".claude" / "teamkit").mkdir(parents=True, exist_ok=True)
+    (target / ".claude" / "teamkit" / "hooks.json").write_text(
+        HOOKS_REGISTRY.read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    HOOK_ENFORCER = ROOT / "src" / "hook_enforcer.py"
+    chain = [
+        ("coordinator.intent.opened",   "coordinator", "intent"),
+        ("coordinator.plan.ready",      "coordinator", "plan"),
+        ("implementer.change.applied",  "implementer", "change"),
+        ("tester.test.verified",        "tester",      "test"),
+        ("reviewer.risk.reviewed",      "reviewer",    "risk"),
+        ("reviewer.decision.ready",     "reviewer",    "decision"),
+        ("coordinator.handoff.ready",   "coordinator", "handoff"),
+    ]
+    for ev, role, stage in chain:
+        cp = subprocess.run(
+            [sys.executable, str(HOOK_ENFORCER),
+             "--repo", str(target), "--run-id", "an_hook_pass_001",
+             "--event", ev, "--role", role, "--stage", stage],
+            capture_output=True, text=True,
+        )
+        if cp.returncode != 0:
+            check(f"hook enforce {ev} OK during setup", False,
+                  f"stdout={cp.stdout}\nstderr={cp.stderr}")
+            break
+    p = run_analyzer(
+        "--target-dir", str(target),
+        "--run-id", "an_hook_pass_001",
+        "--hooks",
+    )
+    check("analyzer PASS with full hook chain",
+          p.returncode == 0, f"stdout={p.stdout}\nstderr={p.stderr}")
+    data = json.loads((target / ".e2e" / "report.json").read_text(encoding="utf-8"))
+    check("report.json hooksMode=true", data.get("hooksMode") is True)
+    runtime = data.get("runtime", {})
+    check("report.json captured 7 attestations",
+          runtime.get("attestationCount") == 7,
+          f"got {runtime.get('attestationCount')}")
+    state_events = [e.get("event") for e in runtime.get("stateEvents", [])]
+    check(
+        "report.json captured 7 hook-state events in correct order",
+        state_events == [t[0] for t in chain],
+        f"got {state_events}",
+    )
+finally:
+    cleanup(target)
+
+
+# ---------------------------------------------------------------------------
+section("Analyzer — FAIL when bundle missing")
+# ---------------------------------------------------------------------------
+
+target = make_target()
+try:
+    p = run_analyzer("--target-dir", str(target), "--run-id", "no_such_run")
+    check("analyzer FAIL on missing bundle",
+          p.returncode == 1, f"stdout={p.stdout}\nstderr={p.stderr}")
+    check("analyzer diagnosis names 'bundle exists' check failure",
+          "bundle exists" in p.stdout, p.stdout)
+finally:
+    cleanup(target)
+
+
+# ---------------------------------------------------------------------------
+section("Analyzer — FAIL when claude session captured a non-zero rc")
+# ---------------------------------------------------------------------------
+
+target = make_target()
+try:
+    subprocess.run(
+        [sys.executable, str(TEAMKIT), "init", "default",
+         "--target-dir", str(target)],
+        capture_output=True, check=True,
+    )
+    subprocess.run(
+        [sys.executable, str(MOCK_HARNESS),
+         "--target-dir", str(target), "--run-id", "an_rc_001"],
+        capture_output=True, check=True,
+    )
+    e2e = target / ".e2e"
+    e2e.mkdir(parents=True, exist_ok=True)
+    # Synthesise a claude-stream.jsonl + a non-zero rc
+    (e2e / "claude-stream.jsonl").write_text(
+        '{"type":"system","subtype":"init"}\n'
+        '{"type":"assistant","message":"working..."}\n'
+        '{"type":"error","message":"budget exceeded"}\n',
+        encoding="utf-8",
+    )
+    (e2e / "claude-rc").write_text("2\n", encoding="utf-8")
+    p = run_analyzer("--target-dir", str(target), "--run-id", "an_rc_001")
+    check("analyzer FAIL when claude rc != 0",
+          p.returncode == 1, f"stdout={p.stdout}\nstderr={p.stderr}")
+    data = json.loads((target / ".e2e" / "report.json").read_text(encoding="utf-8"))
+    check("report.json captured claudeRc=2", data.get("claudeRc") == 2)
+    check("report.json reports stream.present=true",
+          data.get("stream", {}).get("present") is True)
+    check("report.json counted 3 valid stream lines",
+          data.get("stream", {}).get("validJsonLines") == 3,
+          str(data.get("stream"))[:300])
+finally:
+    cleanup(target)
+
+
+# ---------------------------------------------------------------------------
+section("Analyzer — usage errors (exit 2)")
+# ---------------------------------------------------------------------------
+
+p = run_analyzer("--target-dir", "/nonexistent/abc", "--run-id", "x")
+check("analyzer with missing target dir exits 2", p.returncode == 2,
+      f"stdout={p.stdout}\nstderr={p.stderr}")
+
+target = make_target()
+try:
+    p = run_analyzer("--target-dir", str(target), "--run-id", "../escape")
+    check("analyzer with bad run id exits 2", p.returncode == 2,
+          f"stdout={p.stdout}\nstderr={p.stderr}")
+finally:
+    cleanup(target)
+
+
+# ---------------------------------------------------------------------------
 print(f"\n{'='*50}")
 print(f"Results: {PASSED} passed, {FAILED} failed")
 print(f"{'='*50}")

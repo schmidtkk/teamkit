@@ -63,6 +63,54 @@ mode the test suite uses to verify file outputs.
 
 ---
 
+## `--mode auto` is fully automated
+
+`--mode auto` is the hands-off path: one command, one PASS/FAIL exit
+code, one report on disk. Claude Code is invoked non-interactively
+via `claude --print` (the runner ignores the `ccsp` alias here
+because aliases don't expand in non-interactive `bash -c`).
+
+What auto mode collects, all under `<target>/.e2e/`:
+
+| File | Contents |
+|---|---|
+| `claude-stream.jsonl` | `claude --print --output-format stream-json --include-hook-events` line-delimited event stream |
+| `claude-stderr.log` | claude's stderr |
+| `claude-rc` | claude's exit code |
+| `claude-cmd` | the rendered command line for reproducibility |
+| `validate.log` | output of the file-level `validate_claude_code_e2e.sh` validator |
+| `report.md` | the analyzer's human-readable verdict |
+| `report.json` | the analyzer's structured verdict |
+
+The analyzer (`demos/analyze_claude_code_e2e.py`) re-runs
+`validate-run` / `score-run` / `adapter-check` itself, then walks the
+bundle and (in `--hooks` mode) the runtime/attestations directory.
+The runner's exit code mirrors the analyzer:
+
+- exit 0 = `E2E AUTO RESULT: PASS`
+- exit 1 = `E2E AUTO RESULT: FAIL` — see `report.md` for the per-check
+  diagnosis (which layer failed: model / hooks / TeamKit validator)
+
+Cost and time controls (only used in auto mode):
+
+- `--budget-usd <amount>` — passed through to `claude --max-budget-usd`.
+  Default `1.00`. claude exits when the cap is hit.
+- `--timeout-seconds <n>` — wall-clock cap on the claude invocation.
+  Default `600` (10 min). On timeout the runner records `claude-rc=124`
+  and continues with whatever bundle the model produced.
+
+What auto mode does **not** do:
+
+- It does NOT use `ccsp` (interactive). It uses bare `claude --print`.
+  The launcher `prefix` is still applied (`minimax &&` by default), so
+  proxy/env setup still happens.
+- It does NOT depend on Claude Code matchers being correct for
+  `--hooks`. If the `.claude/settings.local.json` matchers are wrong
+  for your installed Claude Code version, the analyzer will report
+  `hook-state.json missing — Claude Code hooks did not fire …` rather
+  than misclassifying it as a TeamKit validator failure.
+- It does NOT block on user interaction.
+
 ## What `--hooks` adds
 
 Without `--hooks`:
@@ -137,16 +185,27 @@ bash demos/claude_code_e2e_runner.sh --mode manual --hooks --run-id hook_claude_
 bash demos/validate_claude_code_e2e.sh /tmp/rtk-claude-e2e-hook_claude_e2e_001 hook_claude_e2e_001 --hooks
 ```
 
-### Auto, no hooks
+### Auto, no hooks (one command, full report)
 
 ```bash
 bash demos/claude_code_e2e_runner.sh --mode auto --run-id real_claude_e2e_001
+# read /tmp/rtk-claude-e2e-real_claude_e2e_001/.e2e/report.md
 ```
 
-### Auto, with hooks
+### Auto, with hooks (one command, full report incl. hook artifacts)
 
 ```bash
 bash demos/claude_code_e2e_runner.sh --mode auto --hooks --run-id hook_claude_e2e_001
+# read /tmp/rtk-claude-e2e-hook_claude_e2e_001/.e2e/report.md
+```
+
+### Auto with budget + timeout knobs
+
+```bash
+bash demos/claude_code_e2e_runner.sh --mode auto --hooks \
+  --run-id hook_e2e_002 \
+  --budget-usd 0.50 \
+  --timeout-seconds 300
 ```
 
 ---

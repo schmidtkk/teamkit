@@ -344,8 +344,9 @@ The first working loop is complete:
   demos/mock_harness_run.py                    — mock harness used by the demo
   tests/test_demo_harness.py                   — end-to-end demo test
   docs/demo/real-claude-code-e2e.md            — real-Claude-Code outside-Claude E2E
-  demos/claude_code_e2e_runner.sh              — real-Claude-Code E2E runner
+  demos/claude_code_e2e_runner.sh              — real-Claude-Code E2E runner (manual + fully-auto)
   demos/validate_claude_code_e2e.sh            — real-Claude-Code post-run validator
+  demos/analyze_claude_code_e2e.py             — auto analyzer (reads stream + bundle + hooks; writes report.md/.json)
   demos/prompts/claude-code-e2e-system.md      — E2E task prompt template
   tests/test_real_claude_e2e_scripts.py        — E2E script tests (no real claude)
   docs/protocol/claude-code-hooks-protocol.md  — Claude Code hook enforcement protocol
