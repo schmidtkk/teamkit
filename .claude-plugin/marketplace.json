@@ -21,7 +21,7 @@
       ],
       "source": {
         "source": "git-subdir",
-        "url": "https://github.com/anthropics/teamkit",
+        "url": "https://github.com/schmidtkk/teamkit",
         "path": "plugins/teamkit-plugin",
         "ref": "main"
       }

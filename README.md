@@ -133,13 +133,55 @@ If `init` reports a conflict, the file already exists. Either
 `git mv` it out of the way or pass `--force` to overwrite it. Use
 `init --dry-run` first if you want a preview.
 
-### 3. Generate the launch prompt
+### 3. Launch the team in Claude Code
+
+**Prerequisites:** Claude Code with subagent support. This requires a
+Claude Max plan or a valid Anthropic API key. Any Claude Code surface
+works: the `claude` CLI, the VS Code / JetBrains extension, or
+claude.ai/code.
+
+**How it works:** Claude Code automatically reads every `.claude/agents/`
+file in your repo and makes it available as a named subagent. After
+`init default`, four subagent definitions exist:
+
+  .claude/agents/team-coordinator.md
+  .claude/agents/team-implementer.md
+  .claude/agents/team-reviewer.md
+  .claude/agents/team-tester.md
+
+You do not need to register them anywhere — their presence in
+`.claude/agents/` is enough. The filenames (without `.md`) are the
+exact names used in `Agent('team-implementer')` calls.
+
+**Step 1 — Generate the spawn prompt:**
 
   python3 ~/code/teamkit/src/teamkit.py spawn-prompt --target-dir .
 
-`spawn-prompt` prints a copy-pasteable Agent Teams handoff prompt. Open
-your repo in Claude Code and paste it as the first message. The team
-will work from `.claude/agents/team-*.md` and the process contract.
+Fill in the `Repository context` block at the top of the printed prompt
+(project type, language, test command, current task).
+
+**Step 2 — Start a Claude Code session in your repo:**
+
+  # CLI (interactive)
+  cd /path/to/your-repo
+  claude
+
+  # Or non-interactively (automated pipelines)
+  claude --print "$(python3 ~/code/teamkit/src/teamkit.py spawn-prompt --target-dir .)"
+
+**Step 3 — Paste (or pipe) the spawn prompt as the first message.**
+
+The main agent becomes the `team-coordinator`. It reads the process
+contract, decomposes the task, then spawns teammates in sequence:
+
+  Agent('team-implementer')  → implements the code change
+  Agent('team-tester')       → runs the test suite
+  Agent('team-reviewer')     → reviews the diff and writes a verdict
+
+Each subagent reads its own `.claude/agents/team-*.md` file for its
+role boundaries and permission settings. The coordinator never edits
+source files directly — it routes work to specialist agents and authors
+the handoff card when the team is done.
 
 ### 4. Optional: enable Claude Code hook enforcement
 
@@ -235,13 +277,13 @@ suggests the right command in context.
 Local install (developer / no marketplace needed):
 
 ```bash
-claude --plugin-dir /home/weidongguo/workspace/teamkit/plugins/teamkit-plugin
+claude --plugin-dir /path/to/teamkit/plugins/teamkit-plugin
 ```
 
-Marketplace install (once `<owner>/teamkit` is published):
+Marketplace install:
 
 ```bash
-/plugin marketplace add <owner>/teamkit
+/plugin marketplace add schmidtkk/teamkit
 /plugin install teamkit@teamkit-marketplace
 ```
 
