@@ -90,6 +90,37 @@ templates/default/adapters/claude-code/settings.example.json
 
 (an example only — RTK does not auto-install Claude Code settings.)
 
+### SubagentStop lifecycle — one fire per Agent() call
+
+Claude Code Agent Teams fires `SubagentStop` **once per `Agent()` tool call**,
+not once per role transition. RTK's 7-event lifecycle must be recorded
+across multiple `SubagentStop` firings using this pattern:
+
+| When SubagentStop fires | What to record |
+|---|---|
+| Coordinator's 1st stop (after spawning implementer) | `coordinator.intent.opened` + `coordinator.plan.ready` |
+| Implementer stops | `implementer.change.applied` |
+| Tester stops | `tester.test.verified` |
+| Reviewer stops | `reviewer.risk.reviewed` + `reviewer.decision.ready` |
+| Coordinator's final stop (Stop event) | `coordinator.handoff.ready` |
+
+**Each subagent must write its result card AND any required evidence files
+before returning.** When `SubagentStop` fires, all files are already on disk
+and the `requiredFiles` check in `hook_enforcer.py` passes.
+
+The coordinator's own `SubagentStop` fires after it receives a subagent's
+result — so it can record events for its own stages after the subagent
+work is confirmed.
+
+### Why PostToolUse is not used for handoff
+
+Early versions of this adapter used `PostToolUse` with `matcher: "team-coordinator"`
+to record `coordinator.handoff.ready`. This does not work:
+`PostToolUse` matchers filter by **tool name**, not agent name. The
+matcher would need to match the name of the tool the coordinator used
+(not its own agent name). Use `SubagentStop` for the coordinator's
+handoff event instead.
+
 When the runtime fires the hook, the enforcer:
 
 1. reads `<repo>/.claude/teamkit/hooks.json` (the registry),

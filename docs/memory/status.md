@@ -1,6 +1,34 @@
 # RTK Project Memory
 
 ## Current Status
+Hook failure ROOT CAUSE FOUND + FIXED.
+
+Dogfood run (`hook_claude_e2e_001`) showed SubagentStop hooks not firing.
+Root cause: two mismatches:
+1. E2E prompt said "produce a bundle yourself" — model ran single-agent,
+   never spawned subagents → SubagentStop never fired.
+2. settings.example.json had PostToolUse with `matcher: "team-coordinator"` —
+   PostToolUse matchers filter by TOOL name, not agent name, so the hook
+   was inert from the start. The `Stop` hook DID fire (3 validators ran).
+
+Three-file fix committed (48ef349):
+- demos/prompts/claude-code-e2e-system.md: rewrites prompt to say "you
+  ARE the team-coordinator, spawn team-implementer/tester/reviewer using
+  Agent('team-xxx')". Adds explicit subagent table with exact agent names.
+- src/teamkit.py _print_spawn_prompt: adds Agent() routing section with
+  the exact spawn syntax (Agent('team-implementer'), etc.).
+- templates/default/adapters/claude-code/settings.example.json: removes broken
+  PostToolUse section; moves handoff into coordinator SubagentStop;
+  adds _architecture note explaining one-SubagentStop-per-Agent-call
+  lifecycle; updated _matcher_warning documenting agent name = matcher.
+- docs/protocol/claude-code-hooks-protocol.md: adds "SubagentStop
+  lifecycle" section with the per-call mapping table and why PostToolUse
+  was wrong for handoff.
+
+All 196 tests pass (84+27+85). hooks.json fixture unchanged — the
+"Required files are checked" test depends on requiredFiles staying in
+the valid fixture. hook_enforcer.py unchanged.
+
 Outside-Claude E2E runner LANDED on top of issues #1/#2 closure.
 - demos/claude_code_e2e_runner.sh: bash runner with manual/auto modes,
   --hooks, --prepare-only, --claude-prefix/--claude-cmd/--claude-suffix
@@ -286,19 +314,30 @@ upgrade --apply.
 
 ## Next Recommended Task
 - All open GitHub issues are closed.
-- The end-to-end demo doc could optionally show team.config.json
-  inspection inline (cat + config-validate) — issue #2's "Demo
-  requirement" suggests this. Small docs-only follow-up.
-- Open product follow-ups still available (no GH issue yet): a
-  `teamkit config-show` summarizer for human-readable team listings,
-  and a `teamkit config-doctor` that combines validate + suggestions.
-- Dogfood the Claude Code hook enforcement vertical slice against a
-  real Claude Code session and document any matcher-name surprises in
-  `docs/protocol/claude-code-hooks-protocol.md`.
+- Run the new --mode auto --hooks with the fixed prompt and settings:
+    bash demos/claude_code_e2e_runner.sh --mode auto --hooks \
+      --run-id hook_claude_e2e_002 --budget-usd 1.00
+  Append results to docs/demo/real-claude-code-e2e.md.
+- Dogfood with a real multi-stage task (not just one-line append) to verify
+  prerequisite chain enforcement end-to-end.
+- Optionally: teamkit config-show and teamkit config-doctor (no GH issue yet).
 - Independently, resume v0.2.0-alpha1 mentor re-review track for
-  uninstall --apply.
+  upgrade --apply.
 
 ## Decisions Made This Session
+- PostToolUse "matcher" filters by TOOL NAME (Write, Bash, etc.), NOT agent name.
+  Using `matcher: "team-coordinator"` in a PostToolUse hook is wrong — the
+  matcher compares against the tool being used, not the agent type. This was the
+  hidden bug in settings.example.json's PostToolUse section.
+- SubagentStop matcher filters by the agent's NAME field from .claude/agents/<name>.md.
+  This IS the correct way to route hooks per RTK role. The names must match exactly
+  (team-coordinator, team-implementer, team-tester, team-reviewer).
+- Claude Code Agent Teams fires SubagentStop ONCE per Agent() tool call (one fire per
+  subagent lifecycle, not per role transition). RTK's 7-event chain maps across
+  multiple SubagentStop firings: coordinator records intent+plan+handoff (3 events
+  across 2 SubagentStop fires), implementer/tester/reviewer each record 1 event.
+  Each subagent must write its card+files BEFORE returning for requiredFiles checks
+  to pass when SubagentStop fires.
 - V0 cards are JSON files (not YAML) — RTK is stdlib-only and PyYAML must
   not be added. YAML is reserved for a future version; documented in
   card-protocol.md.
