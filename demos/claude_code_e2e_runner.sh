@@ -451,9 +451,26 @@ case "$MODE" in
     echo
 
     # Run claude with timeout, capturing stdout/stderr separately.
+    #
+    # Use `bash -ic` (interactive) here, NOT `bash -c`. Many users have
+    # the standard non-interactive guard near the top of ~/.bashrc:
+    #
+    #     case $- in *i*) ;; *) return;; esac
+    #
+    # which makes a plain `bash -c "source ~/.bashrc; ..."` return
+    # before any aliases / functions / proxy setup load. With `-i`,
+    # bash treats itself as interactive, so ~/.bashrc runs in full,
+    # `minimax` (or whichever launcher prefix the user configured)
+    # resolves, and proxy env vars are exported.
+    #
+    # Stdin is bound to /dev/null so the shell doesn't try to read.
+    # Bash will still print "cannot set terminal process group ... no
+    # job control" to stderr — that is harmless and gets captured into
+    # claude-stderr.log; the analyzer ignores it.
     set +e
     timeout --foreground --signal=TERM "${TIMEOUT_SECONDS}s" \
-      bash -c "cd $(printf '%q' "$TARGET_DIR") && $AUTO_CMD" \
+      bash -ic "cd $(printf '%q' "$TARGET_DIR") && $AUTO_CMD" \
+        < /dev/null \
         > "$E2E_DIR/claude-stream.jsonl" \
         2> "$E2E_DIR/claude-stderr.log"
     AUTO_RC=$?
