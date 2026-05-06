@@ -343,23 +343,23 @@ case "$MODE" in
       HAS_STREAM_JSON=1
     fi
     HAS_HOOK_EVENTS=0
-    if echo "$HELP_OUT" | grep -qE '\b--include-hook-events\b'; then
+    if echo "$HELP_OUT" | grep -qE '(^|[[:space:]])--include-hook-events([[:space:]]|$)'; then
       HAS_HOOK_EVENTS=1
     fi
     HAS_BUDGET=0
-    if echo "$HELP_OUT" | grep -qE '\b--max-budget-usd\b'; then
+    if echo "$HELP_OUT" | grep -qE '(^|[[:space:]])--max-budget-usd([[:space:]]|$)'; then
       HAS_BUDGET=1
     fi
     HAS_DSP=0
-    if echo "$HELP_OUT" | grep -qE '\b--dangerously-skip-permissions\b'; then
+    if echo "$HELP_OUT" | grep -qE '(^|[[:space:]])--dangerously-skip-permissions([[:space:]]|$)'; then
       HAS_DSP=1
     fi
     HAS_ADD_DIR=0
-    if echo "$HELP_OUT" | grep -qE '\b--add-dir\b'; then
+    if echo "$HELP_OUT" | grep -qE '(^|[[:space:]])--add-dir([[:space:]]|$)'; then
       HAS_ADD_DIR=1
     fi
     HAS_SETTINGS=0
-    if echo "$HELP_OUT" | grep -qE '\B--settings\b'; then
+    if echo "$HELP_OUT" | grep -qE '(^|[[:space:]])--settings([[:space:]]|$)'; then
       HAS_SETTINGS=1
     fi
 
