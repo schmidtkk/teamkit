@@ -1,6 +1,26 @@
 # RTK Project Memory
 
 ## Current Status
+Outside-Claude E2E runner LANDED on top of issues #1/#2 closure.
+- demos/claude_code_e2e_runner.sh: bash runner with manual/auto modes,
+  --hooks, --prepare-only, --claude-prefix/--claude-cmd/--claude-suffix
+  /--no-bashrc launcher overrides. Default rendered launcher (per
+  user request) is exactly:
+    source ~/.bashrc >/dev/null 2>&1 || true; minimax && ccsp
+  (does NOT append `&& claude` after ccsp.) Tests assert this.
+- demos/validate_claude_code_e2e.sh: read-only post-run validator with
+  --hooks mode that distinguishes "model failure" / "hook config
+  failure" / "TeamKit validator failure" in its diagnostics.
+- demos/prompts/claude-code-e2e-system.md: prompt template with
+  {{RUN_ID}}/{{RTK_REPO}}/{{HOOKS_NOTE}} substituted into target
+  CLAUDE.md by the runner.
+- docs/demo/real-claude-code-e2e.md: full user-facing doc.
+- tests/test_real_claude_e2e_scripts.py: 56 tests; never invokes a
+  real `claude` (uses --prepare-only + mock_harness bundles).
+- README.md updated with pointer + Key Files entries.
+
+All 16 test suites green: 817 tests, 0 failures.
+
 Coordinator loop: GitHub issues #1 and #2 closed.
 - Issue #1 (end-to-end demo) closed — added "Negative examples — what
   blocks look like" section to docs/demo/end-to-end-harness-demo.md;

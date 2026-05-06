@@ -235,6 +235,14 @@ see:
   docs/demo/end-to-end-harness-demo.md
   demos/mock_harness_run.py     (deterministic, does not run agents)
 
+For the **real-Claude-Code** outside-Claude E2E (user-run, not part of
+CI) — invoking your local `ccsp`/`claude` launcher and validating the
+bundle deterministically afterward — see:
+
+  docs/demo/real-claude-code-e2e.md
+  demos/claude_code_e2e_runner.sh
+  demos/validate_claude_code_e2e.sh
+
 
 ## Claude Code hook enforcement demo
 
@@ -335,6 +343,11 @@ The first working loop is complete:
   docs/demo/end-to-end-harness-demo.md         — 5-minute end-to-end walkthrough
   demos/mock_harness_run.py                    — mock harness used by the demo
   tests/test_demo_harness.py                   — end-to-end demo test
+  docs/demo/real-claude-code-e2e.md            — real-Claude-Code outside-Claude E2E
+  demos/claude_code_e2e_runner.sh              — real-Claude-Code E2E runner
+  demos/validate_claude_code_e2e.sh            — real-Claude-Code post-run validator
+  demos/prompts/claude-code-e2e-system.md      — E2E task prompt template
+  tests/test_real_claude_e2e_scripts.py        — E2E script tests (no real claude)
   docs/protocol/claude-code-hooks-protocol.md  — Claude Code hook enforcement protocol
   src/hook_enforcer.py                         — Claude Code hook enforcement script
   src/schema/hook-registry.schema.json         — schema for .claude/teamkit/hooks.json
