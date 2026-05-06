@@ -1,0 +1,20 @@
+{
+  "name": "teamkit",
+  "version": "0.1.0",
+  "description": "Repo Team Kit — install a 4-role agent team, enforce the run-bundle protocol via Claude Code hooks, validate explainable run bundles. Wraps the RTK Python CLI as slash commands.",
+  "author": {
+    "name": "TeamKit Maintainers"
+  },
+  "homepage": "https://github.com/anthropics/teamkit",
+  "repository": "https://github.com/anthropics/teamkit",
+  "license": "MIT",
+  "keywords": [
+    "agents",
+    "subagents",
+    "agent-teams",
+    "process",
+    "validation",
+    "hooks",
+    "explainability"
+  ]
+}

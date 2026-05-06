@@ -1,0 +1,30 @@
+{
+  "_comment": "Marketplace manifest for the teamkit Claude Code plugin. Plugin source lives in this same repo at plugins/teamkit-plugin/, referenced via the git-subdir source type. Update `repo` to your actual GitHub <owner>/<name> before publishing — the placeholder below mirrors the plugin's plugin.json.repository field.",
+  "name": "teamkit-marketplace",
+  "owner": {
+    "name": "TeamKit Maintainers"
+  },
+  "plugins": [
+    {
+      "name": "teamkit",
+      "description": "Repo Team Kit — install a 4-role agent team, enforce the run-bundle protocol via Claude Code hooks, validate explainable run bundles. Wraps the RTK Python CLI as slash commands.",
+      "version": "0.1.0",
+      "category": "workflow",
+      "keywords": [
+        "agents",
+        "subagents",
+        "agent-teams",
+        "process",
+        "validation",
+        "hooks",
+        "explainability"
+      ],
+      "source": {
+        "source": "git-subdir",
+        "repo": "anthropics/teamkit",
+        "path": "plugins/teamkit-plugin",
+        "ref": "main"
+      }
+    }
+  ]
+}

@@ -97,6 +97,169 @@ After `init default` the following files are created in the target repo:
   .claude/teamkit/manifest.json           — install manifest with sha256 hashes
 
 
+## Deploy a team in your repo
+
+This is the end-to-end walkthrough for a developer who wants RTK to set
+up a Claude Agent Team in their **own** repository (not this one). RTK
+itself never runs agents — it installs editable templates that any
+Claude Code session can then pick up.
+
+### 1. Get RTK on your machine
+
+RTK is a single Python script with no install step and no dependencies
+beyond Python 3. Clone the repo somewhere:
+
+  git clone https://github.com/<org>/teamkit ~/code/teamkit
+
+You will run `python3 ~/code/teamkit/src/teamkit.py …` against any
+target repo. There is no `pip install`, no global PATH change, no
+daemon. (A Claude Code plugin distribution is on the table — see the
+"Distribution as a plugin" note at the bottom of this section.)
+
+### 2. Initialise your repo
+
+From inside your target repo (the one you want a team in):
+
+  python3 ~/code/teamkit/src/teamkit.py init default --target-dir .
+  python3 ~/code/teamkit/src/teamkit.py validate          --target-dir .
+  python3 ~/code/teamkit/src/teamkit.py config-validate   --target-dir .
+
+That writes the eight `.claude/...` files listed above into your repo
+and verifies them. Commit those files — they are the team contract.
+RTK never reads or writes `~/.claude/teams`; everything lives under
+your repo's own `.claude/`.
+
+If `init` reports a conflict, the file already exists. Either
+`git mv` it out of the way or pass `--force` to overwrite it. Use
+`init --dry-run` first if you want a preview.
+
+### 3. Generate the launch prompt
+
+  python3 ~/code/teamkit/src/teamkit.py spawn-prompt --target-dir .
+
+`spawn-prompt` prints a copy-pasteable Agent Teams handoff prompt. Open
+your repo in Claude Code and paste it as the first message. The team
+will work from `.claude/agents/team-*.md` and the process contract.
+
+### 4. Optional: enable Claude Code hook enforcement
+
+If your repo runs through Claude Code (interactively or with
+`claude --print`), you can wire **deterministic hooks** so the runtime
+itself blocks any teammate from skipping a stage or hallucinating
+completion. The hook chain has been dogfooded end-to-end and is
+documented in `docs/demo/real-claude-code-e2e.md` (Run 006: 15/15
+checks PASS).
+
+To enable hooks:
+
+  # 1. Copy the hook registry into your repo
+  cp ~/code/teamkit/tests/hook_fixtures/claude_hooks_valid/hooks.json \
+     .claude/teamkit/hooks.json
+
+  # 2. Copy the example Claude Code settings, rewriting paths and
+  #    substituting your run id
+  python3 - <<'PY'
+  import re, pathlib
+  rtk = pathlib.Path("/home/<you>/code/teamkit")
+  src = rtk / "templates/default/adapters/claude-code/settings.example.json"
+  dst = pathlib.Path(".claude/settings.local.json")
+  text = src.read_text()
+  text = text.replace("python3 src/hook_enforcer.py",
+                      f"python3 {rtk}/src/hook_enforcer.py")
+  text = text.replace("python3 src/teamkit.py",
+                      f"python3 {rtk}/src/teamkit.py")
+  text = text.replace("${TEAMKIT_RUN_ID}", "my_run_001")  # or your env var
+  dst.write_text(text)
+  PY
+
+After that, every `Agent('team-implementer'/'team-tester'/'team-reviewer')`
+call fires `hook_enforcer.py`, which records lifecycle events,
+writes attestations, and dual-writes a `teamkit-hook-enforcement` gate
+that `validate-run` / `score-run` then observe. Missing prerequisites,
+missing required cards, or missing evidence will **fail the hook
+non-zero**, which Claude Code surfaces as a blocked run.
+
+The shape of the registry, the matcher rules, and the parallel-execution
+gotcha (multi-event hooks must be chained with `&&` — Claude Code runs
+hooks within a single block in parallel) are all documented in:
+
+  docs/protocol/claude-code-hooks-protocol.md
+  templates/default/adapters/claude-code/settings.example.json
+
+### 5. Run the loop
+
+A typical session in your repo:
+
+  # before opening Claude Code
+  python3 ~/code/teamkit/src/teamkit.py spawn-prompt --target-dir .
+
+  # in Claude Code: paste the prompt; the team produces an
+  # .agent-runs/<runId>/ bundle as it works.
+
+  # afterward, RTK validates the bundle
+  python3 ~/code/teamkit/src/teamkit.py validate-run   .agent-runs/<runId>
+  python3 ~/code/teamkit/src/teamkit.py score-run      .agent-runs/<runId>
+  python3 ~/code/teamkit/src/teamkit.py adapter-check  .agent-runs/<runId>
+
+If you want a one-shot fully automated dogfood path (renders the prompt
+into `CLAUDE.md`, runs `claude --print` non-interactively, captures the
+stream, and writes a PASS/FAIL report), use the runner:
+
+  bash ~/code/teamkit/demos/claude_code_e2e_runner.sh \
+       --mode auto --hooks --run-id my_run_001 \
+       --claude-prefix "cc &&" --budget-usd 1.50 --target-dir /tmp/my-rtk-trial
+
+That is the same script the maintainer used for run 006.
+
+### Maintenance
+
+To diff installed templates against current upstream templates, preview
+an upgrade, or remove RTK from your repo:
+
+  python3 ~/code/teamkit/src/teamkit.py diff      --target-dir .
+  python3 ~/code/teamkit/src/teamkit.py upgrade   --target-dir .  # dry-run only
+  python3 ~/code/teamkit/src/teamkit.py uninstall --target-dir .  # dry-run only
+  python3 ~/code/teamkit/src/teamkit.py uninstall --target-dir . --apply --backup
+
+`uninstall --apply` refuses to delete locally-modified files unless you
+pass `--backup`, and asks for confirmation unless you pass `--yes`.
+
+### Distribution as a Claude Code plugin
+
+A Claude Code plugin lives at `plugins/teamkit-plugin/` inside this
+repo. It exposes RTK's CLI as slash commands (`/teamkit:init`,
+`/teamkit:enable-hooks`, `/teamkit:validate-run`, etc.) and ships two
+skills (`using-teamkit`, `rtk-card-protocol`) so Claude proactively
+suggests the right command in context.
+
+Local install (developer / no marketplace needed):
+
+```bash
+claude --plugin-dir /home/weidongguo/workspace/teamkit/plugins/teamkit-plugin
+```
+
+Marketplace install (once `<owner>/teamkit` is published):
+
+```bash
+/plugin marketplace add <owner>/teamkit
+/plugin install teamkit@teamkit-marketplace
+```
+
+The marketplace manifest at `.claude-plugin/marketplace.json` uses the
+`git-subdir` source type to point Claude Code at
+`plugins/teamkit-plugin/` inside this repo — RTK source and the plugin
+ship as one unit, no submodule, no second repo. The plugin invokes RTK
+via `${CLAUDE_PLUGIN_ROOT}/../../src/teamkit.py`, so it works whether
+you `git clone` or install via the marketplace.
+
+The plugin's own README at `plugins/teamkit-plugin/README.md` documents
+every slash command and the plugin-level boundaries. Tradeoff to be
+aware of: a plugin couples this distribution path to Claude Code,
+while RTK's broader value proposition is "set up the team contract
+once, use any harness." The Python CLI remains the canonical
+interface; the plugin is one harness-specific wrapper over it.
+
+
 ## Explicit team configuration
 
 `teamkit init default` installs an inspectable team configuration file at
@@ -283,7 +446,15 @@ documented in `docs/protocol/claude-code-hooks-protocol.md`. A
 project-level Claude Code settings example lives at
 `templates/default/adapters/claude-code/settings.example.json` —
 RTK does not install it automatically; copy and adjust matchers
-against your installed Claude Code version before enabling.
+against your installed Claude Code version before enabling. See
+"Deploy a team in your repo → 4. Optional: enable Claude Code hook
+enforcement" above for the install snippet.
+
+The hook chain has been dogfooded against a real Claude Code session
+end-to-end (run 006: 15/15 checks PASS, all 7 hook events recorded in
+correct order, validate-run rc=0, score-run merge_ready,
+adapter-check Level 3). The mock demo above is the offline equivalent
+that runs without any Claude Code installation.
 
 RTK validates bundles. RTK does not run agents, render bundle UI, manage
 worktrees, or write to `~/.claude/teams`. A future Agent Panel may
@@ -313,6 +484,7 @@ The first working loop is complete:
   python3 tests/test_hook_enforcer.py
   python3 tests/test_claude_hook_demo.py
   python3 tests/test_team_config.py
+  python3 plugins/teamkit-plugin/tests/test_plugin.py
 
 ## Key Files
 

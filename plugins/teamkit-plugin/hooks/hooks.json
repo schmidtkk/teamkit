@@ -1,0 +1,15 @@
+{
+  "_comment": "Plugin-shipped hooks. Only SessionStart, only when RTK is not yet installed in cwd. Per-repo SubagentStop/Stop hooks are installed by /teamkit:enable-hooks, NOT here.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ${CLAUDE_PLUGIN_ROOT}/scripts/ready_banner.sh"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,6 +1,63 @@
 # RTK Project Memory
 
 ## Current Status
+teamkit Claude Code plugin (Phase A) COMPLETE — first-class slash-command
+distribution path, dogfooded offline.
+
+`plugins/teamkit-plugin/` ships:
+- `.claude-plugin/plugin.json` — name=teamkit, version=0.1.0,
+  stdlib-only, no pip deps.
+- 13 slash commands wrapping every RTK CLI subcommand:
+  init, validate, spawn-prompt, diff, upgrade-preview, uninstall,
+  validate-run, score-run, adapter-check, config-validate, e2e-auto,
+  enable-hooks, disable-hooks. Direct RTK invocations use
+  `${CLAUDE_PLUGIN_ROOT}/../../src/teamkit.py`.
+- `scripts/enable_hooks.py` — stdlib path-rewriter mirroring
+  demos/claude_code_e2e_runner.sh:240-249. Refuses overwrite without
+  --force, takes timestamped .bak. Preserves the &&-chained hook
+  commands from commit 504450c (text-replace, never JSON re-render).
+  Has `--self-test` that asserts 8 && chains survive the rewrite.
+- `scripts/disable_hooks.py` — symmetric removal with tamper-detection
+  (refuses if hooks.json byte-changed; --force overrides). Backs up to
+  `.claude/.rtk-disable-backup.<ts>/`.
+- 2 skills: `using-teamkit` (workflow guidance, trigger phrases for
+  team setup / validation) and `rtk-card-protocol` (loaded when
+  `.agent-runs/*/cards/*.json` files are touched).
+- One plugin-shipped hook: SessionStart that prints a one-line
+  "TeamKit available" banner ONLY if cwd lacks
+  `.claude/teamkit/manifest.json` (silent for already-set-up repos).
+- `tests/test_plugin.py` — 99 stdlib tests covering manifest shape,
+  command frontmatter, skill metadata, hooks.json shape,
+  enable_hooks self-test, full enable+disable round trip, banner
+  behavior. Wired into README's test sweep.
+- `tests/smoke_e2e.sh` — 26 checks driving the offline equivalent of
+  hook_claude_e2e_006 through the plugin's helper scripts:
+  init → validate → config-validate → enable-hooks (8 && chains
+  preserved) → 7-event hook chain via hook_enforcer → validate-run +
+  score-run + adapter-check seeing the green gate → disable-hooks →
+  uninstall --apply --yes --backup. ALL 26 GREEN.
+- `.claude-plugin/marketplace.json` at the RTK repo ROOT — uses the
+  `git-subdir` source type (verified via official Anthropic docs +
+  the Expo plugin example at anthropics/claude-plugins-official
+  commit ce0166d) to point at `plugins/teamkit-plugin/` inside this
+  repo. No submodule needed.
+
+README "Distribution as a plugin" section rewritten from speculative
+("being considered") to concrete (plugin lives at
+plugins/teamkit-plugin/, install via local --plugin-dir or
+marketplace once `<owner>/teamkit` is published).
+
+Full sweep: 509 tests across 8 suites all green
+(existing 384: hook_enforcer 31, claude_hook_demo 23,
+real_claude_e2e_scripts 85, demo_harness 35, team_config 44,
+teamkit_cli 166 + new plugin 99 + new smoke 26).
+
+Phase B of the plan (the standalone `plugin-maker` plugin in
+~/workspace/plugin-maker) is not started yet — sequenced after
+Phase A is dogfooded per the approved plan.
+
+## Previous status — hook E2E green run 006
+
 Hook E2E FULLY GREEN — `hook_claude_e2e_006` PASS, 15/15 checks.
 
 Run 006 (cc launcher, $1.50 budget, 900s timeout) is the first full-green
