@@ -143,6 +143,37 @@ finally:
 
 
 # ---------------------------------------------------------------------------
+section("Recording the same event twice is idempotent (exit 0)")
+# ---------------------------------------------------------------------------
+
+repo = _new_repo()
+try:
+    _make_card(repo, "r1b", "intent")
+    code1, reason1 = enforce(repo, "r1b", "coordinator.intent.opened",
+                               "coordinator", "intent")
+    check("first record succeeds", code1 == 0, f"reason={reason1}")
+
+    # Record the same event again — should succeed (idempotent), not block
+    code2, reason2 = enforce(repo, "r1b", "coordinator.intent.opened",
+                               "coordinator", "intent")
+    check("second record is idempotent (rc=0, not 1)", code2 == 0,
+          f"reason={reason2}")
+    check("idempotent reason mentions already recorded",
+          "already recorded" in reason2, reason2)
+    # State should still have exactly one entry for this event
+    state_path = (repo / ".claude" / "teamkit" / "runtime" / "r1b"
+                  / "hook-state.json")
+    state_data = json.loads(state_path.read_text(encoding="utf-8"))
+    evts = [e.get("event") for e in state_data.get("events", [])
+            if isinstance(e, dict)]
+    count = sum(1 for e in evts if e == "coordinator.intent.opened")
+    check("event appears exactly once in state", count == 1,
+          f"count={count} events={evts}")
+finally:
+    shutil.rmtree(repo, ignore_errors=True)
+
+
+# ---------------------------------------------------------------------------
 section("Event blocked when prerequisite is missing")
 # ---------------------------------------------------------------------------
 

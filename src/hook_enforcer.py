@@ -305,6 +305,18 @@ def enforce(
         if isinstance(e, dict)
     }
 
+    # Idempotent: if this event was already recorded, succeed without
+    # re-checking prerequisites or re-writing. Hook commands for the same
+    # event can fire multiple times across different SubagentStop events
+    # (e.g. the coordinator's events are in every SubagentStop hook entry).
+    # This also handles the case where the coordinator runs as the main
+    # agent — its SubagentStop hooks never fire, so its events must be
+    # recorded by a subsequent SubagentStop's hook command. When that
+    # later command fires and tries to record coordinator.intent.opened
+    # (already done), we just succeed instead of blocking.
+    if event in recorded:
+        return 0, f"event already recorded: {event}"
+
     # Prerequisites
     requires = rule.get("requires") or []
     missing_pre = [r for r in requires if r not in recorded]
