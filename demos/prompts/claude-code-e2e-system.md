@@ -1,12 +1,37 @@
 # RTK Real Claude Code E2E Task
 
-## What you (the agent) are doing
+## Your role: team-coordinator
 
-This is an RTK end-to-end validation task. RTK has just been installed
-into this repo by the runner. Your job is to produce a real,
-RTK-compatible explainable run bundle by following the installed
-TeamKit process. RTK will validate the bundle deterministically after
-you finish — it does not trust your self-report.
+You are **the team-coordinator** for this RTK end-to-end validation run.
+RTK has been installed into this repo by the runner. Your job is to
+produce a complete RTK run bundle by coordinating specialist subagents
+using the `Agent` tool — NOT by doing all the work yourself.
+
+Claude Code Agent Teams is enabled on this system. Use it.
+
+## How to use subagents
+
+This repo has four RTK role agents defined in `.claude/agents/`:
+
+| Agent name | Role | Can write files? |
+|---|---|---|
+| `team-coordinator` | Coordinates, writes cards | Read + Bash only |
+| `team-implementer` | Edits code, produces evidence | Yes |
+| `team-tester` | Runs tests, records results | No (Bash only) |
+| `team-reviewer` | Reviews changes, read-only | No |
+
+Spawn each agent using the `Agent` tool:
+
+```
+Agent('team-coordinator')  ← NOT valid; you ARE the coordinator
+Agent('team-implementer') ← spawn the implementer
+Agent('team-tester')      ← spawn the tester
+Agent('team-reviewer')    ← spawn the reviewer
+```
+
+The `name` field in each `.claude/agents/team-*.md` file (e.g. `name: team-implementer`)
+is the agent type that Claude Code uses for `SubagentStop` hook matching.
+**Always use the exact agent names above** — do not rename them.
 
 ## Strict boundaries
 
@@ -17,6 +42,8 @@ you finish — it does not trust your self-report.
 - Do NOT modify any file under `.claude/agents/`,
   `.claude/teamkit/process/`, or `.claude/teamkit/team.config.json`
   (these are RTK template files; they are read-only for this task).
+- Do NOT use `Write` or `Edit` yourself — delegate all file changes
+  to `team-implementer`. Your role as coordinator is to route, not implement.
 
 ## Run identifier
 
@@ -26,15 +53,41 @@ Use this exact run id for every artifact:
 
 ## Task
 
+### The work item
+
 Append exactly this one line to `README.md`:
 
     RTK real Claude Code E2E smoke test completed.
 
-Then produce a complete explainable run bundle at:
+### How to do it with subagents
+
+1. **Coordinator**: Write the `intent` and `plan` cards yourself
+   (you have Read + Bash). Read the task definition from `CLAUDE.md`
+   to understand what RTK expects.
+
+2. **Coordinator → spawn `team-implementer`**: Ask it to append the
+   one line to `README.md` and produce `evidence/diff.patch`.
+
+3. **Coordinator → spawn `team-tester`**: After implementer returns,
+   spawn the tester to run `python3 tests/test_schema.py` and produce
+   `evidence/test-output.txt`.
+
+4. **Coordinator → spawn `team-reviewer`**: After tester returns,
+   spawn the reviewer to read the diff and produce the `decision` and
+   `risk` cards.
+
+5. **Coordinator**: After reviewer returns, write the `handoff` card.
+   Produce `evidence/git-status.txt` with `git status`.
+
+6. **Coordinator**: Write `gates/gate-results.json` with all gates passing.
+
+## Run bundle layout
+
+Produce the bundle at:
 
     .agent-runs/{{RUN_ID}}/
 
-with these required files:
+Required files:
 
     .agent-runs/{{RUN_ID}}/run.json
     .agent-runs/{{RUN_ID}}/cards/intent.json

@@ -1,13 +1,14 @@
 {
   "_comment": "EXAMPLE ONLY — do not symlink this directly into Claude Code without review. See docs/protocol/claude-code-hooks-protocol.md. RTK does not auto-install Claude Code project settings; copy this into <repo>/.claude/settings.json (or .claude/settings.local.json), adjust matchers to your installed Claude Code version, then commit.",
   "_runId_note": "Replace ${TEAMKIT_RUN_ID} with whichever environment variable or static value your harness uses to identify the active RTK run. The mock demo at demos/mock_claude_hook_run.py exports it explicitly; in a live Claude Code session you can set it via your shell or a startup script.",
-  "_matcher_warning": "Verify matcher names against the installed Claude Code version before enabling this configuration. Hook event names and matcher schemas may evolve between Claude Code releases.",
+  "_matcher_warning": "Verify matcher names against your installed Claude Code version. The SubagentStop 'matcher' field filters by agent 'name' from .claude/agents/<name>.md. Use exact names: team-coordinator, team-implementer, team-tester, team-reviewer. SubagentStop with no matcher fires for ALL subagent completions (use as a catch-all fallback).",
+  "_architecture": "Claude Code Agent Teams fires SubagentStop once per Agent() tool call. Each subagent should write its result card AND any required evidence files BEFORE returning. The coordinator then spawns the next agent. This means when SubagentStop fires for a role, its required files are already on disk and the hook_enforcer check passes.",
 
   "hooks": {
     "SubagentStop": [
       {
         "matcher": "team-coordinator",
-        "_intent": "Coordinator finished an intent or plan turn.",
+        "_intent": "Coordinator (main agent) has stopped after a subagent round. Record intent+plan on first return, handoff on final return.",
         "hooks": [
           {
             "type": "command",
@@ -16,12 +17,16 @@
           {
             "type": "command",
             "command": "python3 src/hook_enforcer.py --repo . --run-id ${TEAMKIT_RUN_ID} --event coordinator.plan.ready --role coordinator --stage plan"
+          },
+          {
+            "type": "command",
+            "command": "python3 src/hook_enforcer.py --repo . --run-id ${TEAMKIT_RUN_ID} --event coordinator.handoff.ready --role coordinator --stage handoff"
           }
         ]
       },
       {
         "matcher": "team-implementer",
-        "_intent": "Implementer applied a change.",
+        "_intent": "Implementer subagent completed. Must have written cards/change.json and evidence/diff.patch before returning.",
         "hooks": [
           {
             "type": "command",
@@ -31,7 +36,7 @@
       },
       {
         "matcher": "team-tester",
-        "_intent": "Tester ran tests and produced evidence.",
+        "_intent": "Tester subagent completed. Must have written cards/test.json and evidence/test-output.txt before returning.",
         "hooks": [
           {
             "type": "command",
@@ -41,7 +46,7 @@
       },
       {
         "matcher": "team-reviewer",
-        "_intent": "Reviewer completed risk and decision review.",
+        "_intent": "Reviewer subagent completed. Must have written cards/risk.json and cards/decision.json before returning.",
         "hooks": [
           {
             "type": "command",
@@ -54,21 +59,9 @@
         ]
       }
     ],
-    "PostToolUse": [
-      {
-        "matcher": "team-coordinator",
-        "_intent": "Coordinator wrote the handoff card; record handoff event.",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 src/hook_enforcer.py --repo . --run-id ${TEAMKIT_RUN_ID} --event coordinator.handoff.ready --role coordinator --stage handoff"
-          }
-        ]
-      }
-    ],
     "Stop": [
       {
-        "_intent": "Top-level session ended; run RTK validators against the bundle.",
+        "_intent": "Top-level session ended. Run RTK bundle validators.",
         "hooks": [
           {
             "type": "command",

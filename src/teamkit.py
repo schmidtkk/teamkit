@@ -598,12 +598,16 @@ def _print_spawn_prompt(
     print()
     print(f"{'─' * 72}")
 
-    agent_lines = []
-    for a in agents:
-        agent_lines.append(f"  - {a['name']}: {a['description']}")
-
-    agents_block = "\n".join(agent_lines)
     process_note = f"  {process_contract_path}"
+
+    # Build the agent table for the prompt (name is the agent_type for
+    # SubagentStop hook matching and for Agent() tool invocation)
+    agent_table_lines = []
+    for a in agents:
+        name = a["name"]
+        desc = a["description"]
+        agent_table_lines.append(f"- `{name}`: {desc}")
+    agent_table = "\n".join(agent_table_lines)
 
     prompt_text = f"""\
 You are starting a Claude Agent Team for this repository.
@@ -619,7 +623,7 @@ Repository context to fill in before starting:
 ---
 
 Your team is defined in .claude/agents/ and consists of:
-{agents_block}
+{agent_table}
 
 Team process contract:
 {process_note}
@@ -629,8 +633,32 @@ Before starting any work:
 2. Read repository instructions if present: CLAUDE.md, AGENTS.md, README.md
 3. Inspect the repository structure before planning.
 
-To begin a work session, state the task and route it to the
-appropriate agent using the Agent Teams sub-agent feature.
+## How to route work to subagents
+
+Use the `Agent` tool to spawn your specialist teammates. The `name` field
+in each `.claude/agents/team-*.md` file IS the agent type — always use
+the exact names below:
+
+| Spawn with | For |
+|---|---|
+| `Agent('team-coordinator')` | You ARE the coordinator. Do NOT spawn yourself. |
+| `Agent('team-implementer')` | Code changes, diff evidence |
+| `Agent('team-tester')` | Running tests, test-output evidence |
+| `Agent('team-reviewer')` | Reviewing diff, risk + decision cards |
+
+Example routing:
+```
+# Coordinator writes intent + plan, then:
+Agent('team-implementer')   # implementer makes the change
+Agent('team-tester')        # tester runs the test suite
+Agent('team-reviewer')      # reviewer approves or blocks
+# Coordinator writes handoff card when reviewer is done
+```
+
+**Never do file-writing work yourself (coordinator).** Route all file
+changes to `team-implementer`. Route all test runs to `team-tester`.
+Route all review passes to `team-reviewer`. Your job is coordination
+and card authorship, not implementation.
 
 Workspace readiness before live teamwork:
 - Confirm this directory is a git repo before using diff-based evidence.
