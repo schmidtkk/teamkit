@@ -85,6 +85,28 @@
       "type": "string",
       "enum": ["intent", "plan", "change", "decision", "risk", "test", "handoff"]
     },
+    "toolName": {
+      "type": "string",
+      "enum": [
+        "Agent",
+        "Bash",
+        "Computer",
+        "Edit",
+        "Glob",
+        "Grep",
+        "LS",
+        "MultiEdit",
+        "NotebookEdit",
+        "NotebookRead",
+        "Read",
+        "Task",
+        "TodoRead",
+        "TodoWrite",
+        "WebFetch",
+        "WebSearch",
+        "Write"
+      ]
+    },
     "member": {
       "type": "object",
       "required": ["role", "agent", "enabled", "cardOwnership"],
@@ -109,6 +131,12 @@
         "permissionMode": {
           "type": "string",
           "enum": ["default", "acceptEdits", "auto", "dontAsk", "bypassPermissions", "plan"]
+        },
+        "disallowedTools": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/toolName" },
+          "uniqueItems": true,
+          "description": "Tools this member is forbidden from using. Sidecar replacement for the now-removed agent-frontmatter disallowedTools field — Claude Code's project-local subagent loader does not honour disallowedTools, so RTK enforces this list separately (e.g. via hooks). Empty list = no restriction."
         }
       }
     },

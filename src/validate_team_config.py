@@ -49,12 +49,17 @@ ALLOWED_PERMISSION_MODES = frozenset(
     ["default", "acceptEdits", "auto", "dontAsk", "bypassPermissions", "plan"]
 )
 ALLOWED_MODEL_SHORT = frozenset(["sonnet", "opus", "haiku", "inherit"])
+ALLOWED_TOOL_NAMES = frozenset([
+    "Agent", "Bash", "Computer", "Edit", "Glob", "Grep", "LS", "MultiEdit",
+    "NotebookEdit", "NotebookRead", "Read", "Task", "TodoRead", "TodoWrite",
+    "WebFetch", "WebSearch", "Write",
+])
 AGENT_NAME_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 TOP_REQUIRED = ("version", "team", "members", "cards", "evidence", "gates")
 TOP_ALLOWED = TOP_REQUIRED + ("heartbeat", "hooks")
 MEMBER_REQUIRED = ("role", "agent", "enabled", "cardOwnership")
 MEMBER_ALLOWED = MEMBER_REQUIRED + (
-    "responsibilities", "model", "permissionMode",
+    "responsibilities", "model", "permissionMode", "disallowedTools",
 )
 
 
@@ -218,6 +223,31 @@ def validate_config(
                 f"{label}.permissionMode {pm!r} is not allowed "
                 f"(expected one of {sorted(ALLOWED_PERMISSION_MODES)})"
             )
+
+        dt = m.get("disallowedTools")
+        if dt is not None:
+            if not isinstance(dt, list):
+                result.error(
+                    f"{label}.disallowedTools must be an array of tool names"
+                )
+            else:
+                seen_dt: set = set()
+                for tname in dt:
+                    if not isinstance(tname, str) or not tname:
+                        result.error(
+                            f"{label}.disallowedTools entries must be non-empty strings"
+                        )
+                        continue
+                    if tname in seen_dt:
+                        result.error(
+                            f"{label}.disallowedTools has duplicate entry {tname!r}"
+                        )
+                    seen_dt.add(tname)
+                    if tname not in ALLOWED_TOOL_NAMES:
+                        result.error(
+                            f"{label}.disallowedTools contains unknown tool "
+                            f"{tname!r} (allowed: {sorted(ALLOWED_TOOL_NAMES)})"
+                        )
 
         # Track enabled members' card ownership for cross-checks
         if m.get("enabled") is True and isinstance(role, str) and role:

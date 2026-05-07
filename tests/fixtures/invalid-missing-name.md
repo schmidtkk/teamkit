@@ -1,8 +1,6 @@
 ---
 description: "A role missing the required name field"
-tools:
-  - Read
-role: implementer
+tools: Read
 ---
 
 Body text here.

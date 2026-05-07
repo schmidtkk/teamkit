@@ -2,6 +2,78 @@
 
 All notable changes to Repo Team Kit are documented here.
 
+## [Unreleased] — v0.2.0-alpha2
+
+### Fixed
+
+- **Issue #1: `team-*` subagents not loaded by Claude Code** — RTK-installed
+  `.claude/agents/team-*.md` files are now actually loaded by Claude Code's
+  project-local subagent loader. The previous frontmatter shape (YAML list
+  for `tools`, plus four RTK-only fields `disallowedTools`, `permissionMode`,
+  `role`, `templateVersion`) caused the loader to silently reject the agent.
+  The four template files (`team-coordinator`, `team-implementer`,
+  `team-reviewer`, `team-tester`) now emit the canonical four-field shape:
+  `name`, `description`, `tools` (comma-separated string), `model`.
+  RTK protocol metadata moved into `.claude/teamkit/team.config.json`:
+  - `disallowedTools` → `members[*].disallowedTools` (new field)
+  - `permissionMode` → `members[*].permissionMode` (already present)
+  - `role` → `members[*].role` (already present)
+  - `templateVersion` — dropped; manifest sha256 already tracks file identity
+
+  **Breaking schema change**: `src/schema/agent-frontmatter.json` now rejects
+  the four moved fields with an "Unknown frontmatter field" error. Repos
+  installed with the old templates need to re-run
+  `/teamkit:init default --force` (or run `/teamkit:cleanup --apply --yes
+  --backup` first) before validation will pass again.
+
+### Added
+
+- **`/teamkit:cleanup` slash command (issue #2)** — bundled removal of every
+  TeamKit artifact in a repo: hook artifacts, manifest-tracked templates,
+  and (opt-in) matching `.agent-runs/<runId>/` bundles. Replaces the previous
+  three-command sequence (`/teamkit:disable-hooks` → `/teamkit:uninstall` →
+  manual `rm -rf .agent-runs/`).
+  - Default = dry-run preview of all three categories.
+  - `--apply --yes` removes hooks + templates; runs are kept.
+  - `--apply --yes --backup` adds a single timestamped union backup at
+    `.claude/.rtk-cleanup-backup.<UTC-ts>/` with `hooks/`, `templates/`,
+    `runs/` subdirs.
+  - `--remove-runs` opts into deleting `.agent-runs/<runId>/` bundles
+    whose `run.json#teamId` matches the installed `team.config.json#team.name`.
+- **`plugins/teamkit-plugin/scripts/cleanup.py`** — stdlib helper backing
+  the slash command. Stays in the plugin layer to match the existing
+  `enable_hooks.py` / `disable_hooks.py` separation.
+
+### Changed
+
+- **`src/validate.py`** parses CSV-form `tools: Read, Write, Bash` strings
+  into a list (the canonical Claude Code form). YAML list form remains
+  accepted for back-compat. Single-token CSV (`tools: Read`) normalises to
+  a 1-item list so toolName enum validation still runs.
+- **`src/schema/team-config.schema.json`** adds `disallowedTools` to per-member
+  shape (array of toolName, unique items).
+- **`src/validate_team_config.py`** validates the new field against the
+  17-tool enum and rejects duplicates.
+- **`templates/default/team.config.json`** declares each member's
+  `disallowedTools` (matching what the agent files used to declare).
+
+### Tests
+
+- `tests/test_schema.py` rewritten for the 4-field schema (90 tests, was
+  186 across the now-removed 8-field assertions). Adds:
+  - CSV-form tools parsing (single-token, multi-token, irregular whitespace)
+  - Regression guard: every `templates/default/agents/team-*.md` validates
+    AND emits the canonical CSV form AND has no extra keys
+  - Explicit rejection of `disallowedTools`/`permissionMode`/`role`/
+    `templateVersion` (previously valid; now "Unknown frontmatter field")
+- `tests/fixtures/team-{coordinator,reviewer}.md` rewritten to the 4-field
+  shape (with CSV tools).
+- `tests/fixtures/invalid-{missing-name,unknown-field,unknown-tool}.md`
+  updated to use CSV `tools:` form (still trigger the same errors).
+- `plugins/teamkit-plugin/tests/test_plugin.py` adds 26 tests for
+  `scripts/cleanup.py`: empty-dir behaviour, dry-run preview, full apply
+  with backup + remove-runs, opt-in semantics for runs, idempotency.
+
 ## [Unreleased] — v0.2.0-alpha1
 
 ### Added

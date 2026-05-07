@@ -12,7 +12,8 @@
       "cardOwnership": ["intent", "plan", "handoff"],
       "responsibilities": ["decompose", "plan", "route", "heartbeat", "handoff"],
       "model": "sonnet",
-      "permissionMode": "default"
+      "permissionMode": "default",
+      "disallowedTools": []
     },
     {
       "role": "implementer",
@@ -21,7 +22,8 @@
       "cardOwnership": ["change"],
       "responsibilities": ["edit", "self-check", "diff-evidence"],
       "model": "sonnet",
-      "permissionMode": "acceptEdits"
+      "permissionMode": "acceptEdits",
+      "disallowedTools": ["Agent"]
     },
     {
       "role": "reviewer",
@@ -30,7 +32,8 @@
       "cardOwnership": ["risk", "decision"],
       "responsibilities": ["spec-review", "risk-review", "drift-check"],
       "model": "sonnet",
-      "permissionMode": "default"
+      "permissionMode": "default",
+      "disallowedTools": ["Write", "Edit", "Agent"]
     },
     {
       "role": "tester",
@@ -39,7 +42,8 @@
       "cardOwnership": ["test"],
       "responsibilities": ["test", "evidence", "unverified-items"],
       "model": "sonnet",
-      "permissionMode": "default"
+      "permissionMode": "default",
+      "disallowedTools": ["Agent"]
     }
   ],
   "cards": {

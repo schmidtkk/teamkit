@@ -1,14 +1,8 @@
 ---
 name: team-coordinator
 description: Decomposes tasks, routes work to specialist agents, and summarizes progress. Does not normally implement code or approve its own implementation.
-tools:
-  - Read
-  - Bash
-  - Agent
-role: coordinator
+tools: Read, Bash, Agent
 model: sonnet
-permissionMode: default
-templateVersion: 1.0.0
 ---
 
 # team-coordinator

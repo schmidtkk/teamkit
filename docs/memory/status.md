@@ -1,8 +1,85 @@
 # RTK Project Memory
 
 ## Current Status
-teamkit Claude Code plugin (Phase A) COMPLETE — first-class slash-command
-distribution path, dogfooded offline.
+GitHub issues #1 and #2 closed in v0.2.0-alpha2 — `team-*` agents now
+load in Claude Code, and `/teamkit:cleanup` is the one-shot teardown.
+
+### Issue #1 — `team-*` subagents not loaded by Claude Code (frontmatter mismatch)
+
+Root cause confirmed: the RTK 8-field "narrow" schema embedded four
+fields Claude Code's project-local subagent loader rejects/ignores
+(`disallowedTools`, `permissionMode`, `role`, `templateVersion`), AND
+emitted `tools:` as a YAML list rather than the canonical
+comma-separated string Claude Code expects. The result: agents validated
+clean via `/teamkit:validate` but never appeared under `subagent_type`
+when Claude Code started.
+
+Fix shipped:
+- `src/schema/agent-frontmatter.json` rewritten to a 4-field schema
+  (`name`, `description`, `tools`, `model`); `additionalProperties:false`
+  now rejects the four moved fields. `tools` is `oneOf [CSV string,
+  array]` so back-compat with hand-edited list form is preserved.
+- `src/validate.py` parser extended: CSV-form `tools: Read, Bash`
+  normalises to a list (single-token CSV → 1-item list) so toolName enum
+  validation runs against either input form.
+- All four `templates/default/agents/team-*.md` rewritten to the 4-field
+  shape with CSV `tools:`. Bodies (process contract, role responsibilities)
+  unchanged.
+- RTK protocol metadata moved to `.claude/teamkit/team.config.json`:
+  - `disallowedTools` → `members[*].disallowedTools` (NEW field, schema
+    + validator updated, default config populated to match what each
+    agent file used to declare)
+  - `permissionMode`, `role`, `model` already lived there
+  - `templateVersion` dropped entirely (manifest sha256 is precise)
+- `tests/test_schema.py` rewritten for 4-field shape (90 tests, was
+  186 across the now-removed assertions). New regression guards:
+  every shipped template passes validation AND has only the 4 keys
+  AND emits canonical CSV form. Explicit rejection tests for each
+  moved field.
+- `docs/schema-reference.md` rewritten to explain the migration, the
+  Claude Code load constraint, and where moved fields live now.
+
+Breaking schema change: repos installed with old templates need to
+re-run `/teamkit:init default --force` (or run `/teamkit:cleanup
+--apply --yes --backup` first) before `/teamkit:validate` will pass.
+
+### Issue #2 — `/teamkit:cleanup` bundled command
+
+Three-step teardown (`disable-hooks` → `uninstall` → manual
+`rm -rf .agent-runs/`) collapsed into a single dry-run-by-default
+command:
+
+- `plugins/teamkit-plugin/scripts/cleanup.py` — stdlib helper. Plans
+  three categories (hooks, templates, runs), with one union backup at
+  `.claude/.rtk-cleanup-backup.<ts>/` containing `hooks/`, `templates/`,
+  `runs/` subdirs preserving original layout.
+  - `--apply` and `--yes` mirror the existing fine-grained commands
+  - `--backup` is union; the inner `disable_hooks.py` still writes its
+    own `.rtk-disable-backup.<ts>/` (harmless duplicate, both inside
+    `.claude/`).
+  - `--remove-runs` is opt-in. Bundles match when `run.json#teamId`
+    equals installed `team.config.json#team.name`. Without an installed
+    team config, only TeamKit-shaped bundles (with `cards/` + `gates/`)
+    are matched.
+- `plugins/teamkit-plugin/commands/cleanup.md` slash command.
+- 26 new tests in `plugins/teamkit-plugin/tests/test_plugin.py`:
+  empty-dir behaviour, dry-run preview lists every category, full apply
+  with backup + remove-runs verifies all four artifact categories gone
+  + backup contains all three subdirs, opt-in semantics for runs,
+  idempotency.
+
+### Full test sweep
+
+1,007 tests across 17 suites + 1 smoke shell harness, ALL GREEN:
+test_schema 90, test_process 42, test_manifest_schema 62,
+test_teamkit_cli 166, test_teamkit_maintenance 43, test_teamkit_g 60,
+test_teamkit_validate_full 47, test_teamkit_uninstall_apply 65,
+test_run_bundle_schema 24, test_validate_run_bundle 24,
+test_explainability_score 15, test_team_config 44, test_hook_enforcer 31,
+test_claude_hook_demo 23, test_real_claude_e2e_scripts 85,
+test_demo_harness 35, test_plugin 125, smoke_e2e 26.
+
+## Previous Status — teamkit Claude Code plugin (Phase A) COMPLETE
 
 `plugins/teamkit-plugin/` ships:
 - `.claude-plugin/plugin.json` — name=teamkit, version=0.1.0,

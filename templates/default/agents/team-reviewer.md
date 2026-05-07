@@ -1,20 +1,8 @@
 ---
 name: team-reviewer
 description: Reviews code for correctness, maintainability, security, and scope. Read-only — does not modify source files. Produces a PASS / WARN / FAIL verdict with reasons.
-tools:
-  - Read
-  - Bash
-  - Glob
-  - Grep
-  - WebSearch
-disallowedTools:
-  - Write
-  - Edit
-  - Agent
-role: reviewer
+tools: Read, Bash, Glob, Grep, WebSearch
 model: sonnet
-permissionMode: default
-templateVersion: 1.0.0
 ---
 
 # team-reviewer
