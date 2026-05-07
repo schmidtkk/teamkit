@@ -31,6 +31,8 @@ PLUGIN_DIR = Path(__file__).resolve().parent.parent
 RTK_REPO = PLUGIN_DIR.parent.parent
 ENABLE_HOOKS = PLUGIN_DIR / "scripts" / "enable_hooks.py"
 DISABLE_HOOKS = PLUGIN_DIR / "scripts" / "disable_hooks.py"
+CLEANUP_PY = PLUGIN_DIR / "scripts" / "cleanup.py"
+TEAMKIT_PY = RTK_REPO / "src" / "teamkit.py"
 
 KEBAB_RE = re.compile(r"^[a-z][a-z0-9-]*$")
 FRONTMATTER_RE = re.compile(r"^---\n(.*?)\n---\n", re.DOTALL)
@@ -99,6 +101,7 @@ expected_commands = {
     "init", "validate", "spawn-prompt", "diff", "upgrade-preview",
     "uninstall", "validate-run", "score-run", "adapter-check",
     "config-validate", "enable-hooks", "disable-hooks", "e2e-auto",
+    "cleanup",
 }
 found_commands = {f.stem for f in cmd_dir.glob("*.md")}
 check("all expected commands present",
@@ -138,6 +141,7 @@ direct_rtk = {
 plugin_helpers = {
     "enable-hooks": "scripts/enable_hooks.py",
     "disable-hooks": "scripts/disable_hooks.py",
+    "cleanup": "scripts/cleanup.py",
 }
 
 for name, ref in direct_rtk.items():
@@ -296,6 +300,135 @@ try:
     check("disable --force succeeds on tampered registry",
           cp.returncode == 0, f"stdout={cp.stdout}\nstderr={cp.stderr}")
 
+finally:
+    shutil.rmtree(scratch, ignore_errors=True)
+
+
+# --------------------------------------------------------------------------
+section("scripts/cleanup.py — dry-run + apply round trip")
+# --------------------------------------------------------------------------
+
+scratch = Path(tempfile.mkdtemp(prefix="rtk-cleanup-test-"))
+try:
+    # Fresh repo with no TeamKit state at all => "Nothing to clean up."
+    cp = subprocess.run(
+        [sys.executable, str(CLEANUP_PY), "--target-dir", str(scratch)],
+        capture_output=True, text=True,
+    )
+    check("cleanup on empty dir exits 0", cp.returncode == 0,
+          f"stdout={cp.stdout}\nstderr={cp.stderr}")
+    check("cleanup on empty dir says nothing to do",
+          "Nothing to clean up" in cp.stdout, cp.stdout)
+
+    # Install templates, enable hooks, fake a run bundle.
+    cp = subprocess.run(
+        [sys.executable, str(TEAMKIT_PY), "init", "default",
+         "--target-dir", str(scratch)],
+        capture_output=True, text=True,
+    )
+    check("teamkit init default exit 0", cp.returncode == 0,
+          f"stdout={cp.stdout}\nstderr={cp.stderr}")
+    cp = subprocess.run(
+        [sys.executable, str(ENABLE_HOOKS),
+         "--target-dir", str(scratch),
+         "--rtk-root", str(RTK_REPO),
+         "--run-id", "cleanup_test_001"],
+        capture_output=True, text=True,
+    )
+    check("enable_hooks.py exit 0", cp.returncode == 0,
+          f"stdout={cp.stdout}\nstderr={cp.stderr}")
+
+    bundle = scratch / ".agent-runs" / "cleanup_test_001"
+    (bundle / "cards").mkdir(parents=True)
+    (bundle / "gates").mkdir()
+    (bundle / "run.json").write_text(json.dumps({"teamId": "default"}))
+
+    # Dry-run preview lists every category and exits 0.
+    cp = subprocess.run(
+        [sys.executable, str(CLEANUP_PY),
+         "--target-dir", str(scratch), "--remove-runs"],
+        capture_output=True, text=True,
+    )
+    check("dry-run exits 0", cp.returncode == 0,
+          f"stdout={cp.stdout}\nstderr={cp.stderr}")
+    check("dry-run preview names hook artifacts",
+          "settings.local.json" in cp.stdout)
+    check("dry-run preview names every team-* template",
+          all(f"team-{r}.md" in cp.stdout
+              for r in ("coordinator", "implementer", "reviewer", "tester")))
+    check("dry-run preview names matching run bundle",
+          ".agent-runs/cleanup_test_001" in cp.stdout)
+    check("dry-run does not remove anything",
+          (scratch / ".claude" / "teamkit" / "manifest.json").exists()
+          and (scratch / ".claude" / "settings.local.json").exists()
+          and bundle.exists())
+
+    # Apply with backup + remove-runs.
+    cp = subprocess.run(
+        [sys.executable, str(CLEANUP_PY),
+         "--target-dir", str(scratch),
+         "--apply", "--yes", "--backup", "--remove-runs"],
+        capture_output=True, text=True,
+    )
+    check("apply --yes --backup --remove-runs exit 0",
+          cp.returncode == 0, f"stdout={cp.stdout}\nstderr={cp.stderr}")
+    check("manifest gone after apply",
+          not (scratch / ".claude" / "teamkit" / "manifest.json").exists())
+    check("settings.local.json gone after apply",
+          not (scratch / ".claude" / "settings.local.json").exists())
+    check("agents/ removed (was RTK-only)",
+          not (scratch / ".claude" / "agents").exists())
+    check("matching run bundle gone after apply",
+          not bundle.exists())
+    backups = list((scratch / ".claude").glob(".rtk-cleanup-backup.*"))
+    check("union backup dir written", len(backups) == 1, f"got {backups}")
+    if backups:
+        backup_dir = backups[0]
+        check("backup contains hooks/", (backup_dir / "hooks").is_dir())
+        check("backup contains templates/", (backup_dir / "templates").is_dir())
+        check("backup contains runs/", (backup_dir / "runs").is_dir())
+
+    # Re-running on a clean repo is idempotent.
+    cp = subprocess.run(
+        [sys.executable, str(CLEANUP_PY),
+         "--target-dir", str(scratch), "--apply", "--yes"],
+        capture_output=True, text=True,
+    )
+    check("idempotent re-run exits 0", cp.returncode == 0,
+          f"stdout={cp.stdout}\nstderr={cp.stderr}")
+    check("idempotent re-run says nothing to do",
+          "Nothing to clean up" in cp.stdout, cp.stdout)
+finally:
+    shutil.rmtree(scratch, ignore_errors=True)
+
+
+# --------------------------------------------------------------------------
+section("scripts/cleanup.py — runs are opt-in by default")
+# --------------------------------------------------------------------------
+
+scratch = Path(tempfile.mkdtemp(prefix="rtk-cleanup-runs-test-"))
+try:
+    subprocess.run(
+        [sys.executable, str(TEAMKIT_PY), "init", "default",
+         "--target-dir", str(scratch)],
+        capture_output=True, text=True, check=True,
+    )
+    bundle = scratch / ".agent-runs" / "default_run"
+    (bundle / "cards").mkdir(parents=True)
+    (bundle / "gates").mkdir()
+    (bundle / "run.json").write_text(json.dumps({"teamId": "default"}))
+
+    # Without --remove-runs the bundle is reported as informational only.
+    cp = subprocess.run(
+        [sys.executable, str(CLEANUP_PY),
+         "--target-dir", str(scratch), "--apply", "--yes"],
+        capture_output=True, text=True,
+    )
+    check("default cleanup leaves run bundles untouched",
+          bundle.exists(),
+          f"stdout={cp.stdout}\nstderr={cp.stderr}")
+    check("default plan mentions --remove-runs hint",
+          "--remove-runs" in cp.stdout, cp.stdout)
 finally:
     shutil.rmtree(scratch, ignore_errors=True)
 

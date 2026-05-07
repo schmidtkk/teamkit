@@ -2,12 +2,18 @@
 """
 Repo Team Kit — Agent Frontmatter Validator
 
-Validates .claude/agents/*.md YAML frontmatter against the RTK
-minimum-safe-subset schema defined in src/schema/agent-frontmatter.json.
+Validates .claude/agents/*.md YAML frontmatter against the RTK Claude
+Code-loadable schema defined in src/schema/agent-frontmatter.json.
 
-RTK-generated templates are only allowed to use the fields in that schema.
-Unknown fields are reported as errors. Schema validation never requires the
-Claude Code runtime and never reads or writes ~/.claude/teams.
+The schema is intentionally restricted to the four fields Claude Code's
+project-local subagent loader actually accepts (name, description, tools,
+model). Anything else — including RTK-specific protocol metadata like
+disallowedTools, permissionMode, role — would either be ignored by Claude
+Code or cause silent rejection of the agent file. RTK's protocol metadata
+lives in .claude/teamkit/team.config.json instead.
+
+Unknown fields are reported as errors. Schema validation never requires
+the Claude Code runtime and never reads or writes ~/.claude/teams.
 
 No external dependencies — stdlib only.
 
@@ -51,6 +57,14 @@ def extract_frontmatter(content: str) -> "str | None":
     return content[3:end].strip()
 
 
+_CSV_LIST_FIELDS = ("tools", "disallowedTools")
+
+
+def _split_csv_list(val: str) -> "list[str]":
+    """Split a comma-separated tool string ('Read, Bash, Edit') into a list."""
+    return [tok.strip() for tok in val.split(",") if tok.strip()]
+
+
 def parse_frontmatter_yaml(yaml_str: str) -> "dict[str, Any]":
     """Minimal YAML parser for the flat key/value + list subset used in agent
     frontmatter.  Handles:
@@ -60,6 +74,7 @@ def parse_frontmatter_yaml(yaml_str: str) -> "dict[str, Any]":
       - Block scalars:    key: |\n  line1\n  line2
       - Booleans:         true / false
       - Integers:         123
+      - CSV lists:        tools: Read, Write, Bash  (Claude Code form)
 
     Nested maps (object fields) are detected but not deeply parsed.
     """
@@ -106,16 +121,23 @@ def parse_frontmatter_yaml(yaml_str: str) -> "dict[str, Any]":
                 result[key] = None
         else:
             val = val.strip("'\"")
-            if val.lower() == "true":
-                val_typed = True
-            elif val.lower() == "false":
-                val_typed = False
+            if key in _CSV_LIST_FIELDS:
+                # Always normalise CSV-list fields (tools, disallowedTools) to a
+                # list so downstream validation runs against the array branch
+                # of the schema's oneOf — even when the user wrote a single
+                # token like `tools: Read`.
+                result[key] = _split_csv_list(val) if val else []
             else:
-                try:
-                    val_typed = int(val)
-                except ValueError:
-                    val_typed = val
-            result[key] = val_typed
+                if val.lower() == "true":
+                    val_typed = True
+                elif val.lower() == "false":
+                    val_typed = False
+                else:
+                    try:
+                        val_typed = int(val)
+                    except ValueError:
+                        val_typed = val
+                result[key] = val_typed
             i += 1
 
     return result
@@ -290,13 +312,6 @@ def validate_file(filepath: Path, schema: "dict[str, Any]") -> ValidationResult:
             result.warnings.append(
                 f"[name] '{name}' does not follow the RTK team-* naming convention"
             )
-
-    # 5. permissionMode safety advisory
-    if data.get("permissionMode") == "bypassPermissions":
-        result.warnings.append(
-            "[permissionMode] 'bypassPermissions' skips all tool confirmation prompts. "
-            "Only use in explicitly sandboxed environments."
-        )
 
     return result
 

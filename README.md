@@ -174,6 +174,7 @@ After the team finishes, RTK can validate the explainable run bundle it produced
 | `/teamkit:uninstall` | Preview which files would be removed (dry-run) |
 | `/teamkit:enable-hooks` | Wire Claude Code hook enforcement into the repo |
 | `/teamkit:disable-hooks` | Remove hook enforcement wiring |
+| `/teamkit:cleanup` | Bundled removal of templates + hooks + (opt-in) run bundles |
 | `/teamkit:validate-run` | Validate an explainable run bundle |
 | `/teamkit:score-run` | Score a run bundle (explainability status) |
 | `/teamkit:adapter-check` | Report harness compatibility level (0..4) |

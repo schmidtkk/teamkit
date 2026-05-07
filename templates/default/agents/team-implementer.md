@@ -1,19 +1,8 @@
 ---
 name: team-implementer
 description: Implements scoped code changes following the spec and coordinator instructions. Does not review or approve its own work.
-tools:
-  - Read
-  - Write
-  - Edit
-  - Bash
-  - Glob
-  - Grep
-disallowedTools:
-  - Agent
-role: implementer
+tools: Read, Write, Edit, Bash, Glob, Grep
 model: sonnet
-permissionMode: acceptEdits
-templateVersion: 1.0.0
 ---
 
 # team-implementer

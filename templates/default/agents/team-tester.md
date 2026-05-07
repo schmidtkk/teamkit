@@ -1,18 +1,8 @@
 ---
 name: team-tester
 description: Runs tests and records results. May write new tests only when explicitly instructed. Does not approve final merge alone.
-tools:
-  - Read
-  - Bash
-  - Glob
-  - Grep
-  - Write
-disallowedTools:
-  - Agent
-role: tester
+tools: Read, Bash, Glob, Grep, Write
 model: sonnet
-permissionMode: default
-templateVersion: 1.0.0
 ---
 
 # team-tester
