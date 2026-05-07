@@ -139,13 +139,13 @@ Before you claim completion, run these three commands and paste their
 exact output. If any of them fails, fix the bundle and re-run. Do not
 declare success based on your own narrative.
 
-    python3 {{RTK_REPO}}/src/teamkit.py validate-run \
+    python3 {{RTK_REPO}}/plugins/teamkit-plugin/src/teamkit.py validate-run \
         .agent-runs/{{RUN_ID}}
 
-    python3 {{RTK_REPO}}/src/teamkit.py score-run \
+    python3 {{RTK_REPO}}/plugins/teamkit-plugin/src/teamkit.py score-run \
         .agent-runs/{{RUN_ID}}
 
-    python3 {{RTK_REPO}}/src/teamkit.py adapter-check \
+    python3 {{RTK_REPO}}/plugins/teamkit-plugin/src/teamkit.py adapter-check \
         .agent-runs/{{RUN_ID}}
 
 `validate-run` must exit 0. `score-run` must report

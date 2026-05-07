@@ -123,9 +123,9 @@ fi
 RTK_REPO="$(cd "$RTK_REPO" && pwd)"
 mkdir -p "$(dirname "$TARGET_DIR")"
 
-if [ ! -f "$RTK_REPO/src/teamkit.py" ]; then
+if [ ! -f "$RTK_REPO/plugins/teamkit-plugin/src/teamkit.py" ]; then
   echo "ERROR  RTK_REPO does not look like the RTK repo: $RTK_REPO" >&2
-  echo "       (expected $RTK_REPO/src/teamkit.py)" >&2
+  echo "       (expected $RTK_REPO/plugins/teamkit-plugin/src/teamkit.py)" >&2
   exit 2
 fi
 
@@ -189,9 +189,9 @@ mkdir -p "$TARGET_DIR"
 )
 
 # --- install RTK ---
-python3 "$RTK_REPO/src/teamkit.py" init default          --target-dir "$TARGET_DIR" >/dev/null
-python3 "$RTK_REPO/src/teamkit.py" validate              --target-dir "$TARGET_DIR" >/dev/null
-python3 "$RTK_REPO/src/teamkit.py" config-validate       --target-dir "$TARGET_DIR" >/dev/null
+python3 "$RTK_REPO/plugins/teamkit-plugin/src/teamkit.py" init default          --target-dir "$TARGET_DIR" >/dev/null
+python3 "$RTK_REPO/plugins/teamkit-plugin/src/teamkit.py" validate              --target-dir "$TARGET_DIR" >/dev/null
+python3 "$RTK_REPO/plugins/teamkit-plugin/src/teamkit.py" config-validate       --target-dir "$TARGET_DIR" >/dev/null
 echo "RTK installed and validated in target."
 
 # --- write CLAUDE.md from template (with substitutions) ---
@@ -230,21 +230,21 @@ echo "CLAUDE.md written: $CLAUDE_MD"
 
 # --- optional: install Claude Code project hooks ---
 if [ "$HOOKS" = "1" ]; then
-  HOOKS_REGISTRY_SRC="$RTK_REPO/tests/hook_fixtures/claude_hooks_valid/hooks.json"
+  HOOKS_REGISTRY_SRC="$RTK_REPO/plugins/teamkit-plugin/templates/default/adapters/claude-code/hooks.json"
   HOOKS_REGISTRY_DST="$TARGET_DIR/.claude/teamkit/hooks.json"
   cp "$HOOKS_REGISTRY_SRC" "$HOOKS_REGISTRY_DST"
   echo "Hook registry installed: $HOOKS_REGISTRY_DST"
 
-  SETTINGS_SRC="$RTK_REPO/templates/default/adapters/claude-code/settings.example.json"
+  SETTINGS_SRC="$RTK_REPO/plugins/teamkit-plugin/templates/default/adapters/claude-code/settings.example.json"
   SETTINGS_DST="$TARGET_DIR/.claude/settings.local.json"
   python3 - "$SETTINGS_SRC" "$RTK_REPO" "$RUN_ID" "$SETTINGS_DST" <<'PY'
 import sys
 src, rtk, run_id, dst = sys.argv[1:]
 text = open(src, encoding="utf-8").read()
 text = text.replace("python3 src/hook_enforcer.py",
-                    "python3 " + rtk + "/src/hook_enforcer.py")
+                    "python3 " + rtk + "/plugins/teamkit-plugin/src/hook_enforcer.py")
 text = text.replace("python3 src/teamkit.py",
-                    "python3 " + rtk + "/src/teamkit.py")
+                    "python3 " + rtk + "/plugins/teamkit-plugin/src/teamkit.py")
 text = text.replace("${TEAMKIT_RUN_ID}", run_id)
 open(dst, "w", encoding="utf-8").write(text)
 PY

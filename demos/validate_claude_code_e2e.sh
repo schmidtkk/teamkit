@@ -54,7 +54,7 @@ if [ ! -d "$TARGET" ]; then
 fi
 
 RTK_REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-TEAMKIT="$RTK_REPO/src/teamkit.py"
+TEAMKIT="$RTK_REPO/plugins/teamkit-plugin/src/teamkit.py"
 BUNDLE="$TARGET/.agent-runs/$RUN_ID"
 
 PASS=0

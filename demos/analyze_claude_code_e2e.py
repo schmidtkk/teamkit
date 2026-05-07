@@ -334,7 +334,7 @@ def _summarise_runtime(runtime_dir: Path) -> dict:
 def _run_validators(
     rtk_repo: Path, bundle_dir: Path, e2e_dir: Path
 ) -> dict:
-    teamkit = rtk_repo / "src" / "teamkit.py"
+    teamkit = rtk_repo / "plugins" / "teamkit-plugin" / "src" / "teamkit.py"
     out: dict = {}
 
     def _capture(label: str, args: list, log_path: Path) -> dict:
@@ -761,7 +761,7 @@ def main(argv: "list[str] | None" = None) -> int:
     if not target.is_dir():
         print(f"ERROR  target dir not found: {target}", file=sys.stderr)
         return 2
-    if not (rtk_repo / "src" / "teamkit.py").is_file():
+    if not (rtk_repo / "plugins" / "teamkit-plugin" / "src" / "teamkit.py").is_file():
         print(f"ERROR  rtk repo path is not the RTK repo: {rtk_repo}",
               file=sys.stderr)
         return 2

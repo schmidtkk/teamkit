@@ -59,9 +59,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
-HOOK_ENFORCER = ROOT / "src" / "hook_enforcer.py"
-TEAMKIT = ROOT / "src" / "teamkit.py"
-HOOK_FIXTURE = ROOT / "tests" / "hook_fixtures" / "claude_hooks_valid" / "hooks.json"
+HOOK_ENFORCER = ROOT / "plugins" / "teamkit-plugin" / "src" / "hook_enforcer.py"
+TEAMKIT = ROOT / "plugins" / "teamkit-plugin" / "src" / "teamkit.py"
+HOOK_FIXTURE = ROOT / "plugins" / "teamkit-plugin" / "templates" / "default" / "adapters" / "claude-code" / "hooks.json"
 
 RUN_ID_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
 

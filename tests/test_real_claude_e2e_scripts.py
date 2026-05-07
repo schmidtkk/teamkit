@@ -184,11 +184,11 @@ try:
     text = settings.read_text(encoding="utf-8")
     check(
         "settings.local.json: rewrote hook_enforcer.py to absolute RTK path",
-        f"python3 {ROOT}/src/hook_enforcer.py" in text, text[:400],
+        f"python3 {PLUGIN_ROOT}/src/hook_enforcer.py" in text, text[:400],
     )
     check(
         "settings.local.json: rewrote teamkit.py to absolute RTK path",
-        f"python3 {ROOT}/src/teamkit.py" in text, text[:400],
+        f"python3 {PLUGIN_ROOT}/src/teamkit.py" in text, text[:400],
     )
     check(
         "settings.local.json: ${TEAMKIT_RUN_ID} substituted with run id",
