@@ -6,7 +6,7 @@ allowed-tools: Bash(python3:*)
 Run:
 
 ```
-python3 "${CLAUDE_PLUGIN_ROOT}/../../src/teamkit.py" config-validate --target-dir .
+python3 "${CLAUDE_PLUGIN_ROOT}/src/teamkit.py" config-validate --target-dir .
 ```
 
 Report the stdout. Exit 0 means the team config is well-formed and every

@@ -20,7 +20,8 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
-VALIDATOR = ROOT / "src" / "validate_run_bundle.py"
+PLUGIN_ROOT = ROOT / "plugins" / "teamkit-plugin"
+VALIDATOR = PLUGIN_ROOT / "src" / "validate_run_bundle.py"
 FIXTURES = ROOT / "tests" / "run_bundle_fixtures"
 
 

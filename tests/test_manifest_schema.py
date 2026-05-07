@@ -24,7 +24,8 @@ from pathlib import Path
 # ---------------------------------------------------------------------------
 
 ROOT = Path(__file__).parent.parent
-SCHEMA_FILE = ROOT / "src" / "schema" / "manifest.schema.json"
+PLUGIN_ROOT = ROOT / "plugins" / "teamkit-plugin"
+SCHEMA_FILE = PLUGIN_ROOT / "src" / "schema" / "manifest.schema.json"
 FIXTURES = ROOT / "tests" / "manifest_fixtures"
 
 # ---------------------------------------------------------------------------

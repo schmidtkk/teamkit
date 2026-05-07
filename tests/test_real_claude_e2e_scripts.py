@@ -23,11 +23,12 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
+PLUGIN_ROOT = ROOT / "plugins" / "teamkit-plugin"
 RUNNER = ROOT / "demos" / "claude_code_e2e_runner.sh"
 VALIDATOR = ROOT / "demos" / "validate_claude_code_e2e.sh"
 PROMPT_TEMPLATE = ROOT / "demos" / "prompts" / "claude-code-e2e-system.md"
 MOCK_HARNESS = ROOT / "demos" / "mock_harness_run.py"
-TEAMKIT = ROOT / "src" / "teamkit.py"
+TEAMKIT = PLUGIN_ROOT / "src" / "teamkit.py"
 
 
 PASSED = 0
@@ -521,12 +522,12 @@ try:
         capture_output=True, check=True,
     )
     # Install hook registry and drive hook_enforcer through the 7-event chain
-    HOOKS_REGISTRY = ROOT / "tests" / "hook_fixtures" / "claude_hooks_valid" / "hooks.json"
+    HOOKS_REGISTRY = PLUGIN_ROOT / "templates" / "default" / "adapters" / "claude-code" / "hooks.json"
     (target / ".claude" / "teamkit").mkdir(parents=True, exist_ok=True)
     (target / ".claude" / "teamkit" / "hooks.json").write_text(
         HOOKS_REGISTRY.read_text(encoding="utf-8"), encoding="utf-8"
     )
-    HOOK_ENFORCER = ROOT / "src" / "hook_enforcer.py"
+    HOOK_ENFORCER = PLUGIN_ROOT / "src" / "hook_enforcer.py"
     chain = [
         ("coordinator.intent.opened",   "coordinator", "intent"),
         ("coordinator.plan.ready",      "coordinator", "plan"),

@@ -20,7 +20,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
-SCHEMA_DIR = ROOT / "src" / "schema"
+PLUGIN_ROOT = ROOT / "plugins" / "teamkit-plugin"
+SCHEMA_DIR = PLUGIN_ROOT / "src" / "schema"
 
 PASSED = 0
 FAILED = 0
@@ -169,7 +170,7 @@ section("Schemas in sync with validate_run_bundle constants")
 import importlib.machinery
 import importlib.util
 
-VALIDATOR = ROOT / "src" / "validate_run_bundle.py"
+VALIDATOR = PLUGIN_ROOT / "src" / "validate_run_bundle.py"
 spec = importlib.util.spec_from_loader(
     "validate_run_bundle",
     importlib.machinery.SourceFileLoader("validate_run_bundle", str(VALIDATOR)),

@@ -7,7 +7,7 @@ argument-hint: [--force] [--dry-run]
 Run this in a single Bash call:
 
 ```
-python3 "${CLAUDE_PLUGIN_ROOT}/../../src/teamkit.py" init default --target-dir . $ARGUMENTS
+python3 "${CLAUDE_PLUGIN_ROOT}/src/teamkit.py" init default --target-dir . $ARGUMENTS
 ```
 
 Report the stdout exactly. If the exit code is 0, the install succeeded — tell

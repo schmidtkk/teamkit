@@ -28,7 +28,8 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
-CLI = ROOT / "src" / "teamkit.py"
+PLUGIN_ROOT = ROOT / "plugins" / "teamkit-plugin"
+CLI = PLUGIN_ROOT / "src" / "teamkit.py"
 MOCK = ROOT / "demos" / "mock_harness_run.py"
 
 PASSED = 0

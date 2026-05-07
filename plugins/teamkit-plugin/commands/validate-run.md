@@ -8,7 +8,7 @@ If `$ARGUMENTS` is empty, ask the user which bundle to validate (typical:
 `.agent-runs/<runId>/`). Otherwise run:
 
 ```
-python3 "${CLAUDE_PLUGIN_ROOT}/../../src/teamkit.py" validate-run "$ARGUMENTS"
+python3 "${CLAUDE_PLUGIN_ROOT}/src/teamkit.py" validate-run "$ARGUMENTS"
 ```
 
 Report the stdout. Exit 0 means the bundle is structurally valid AND no gate

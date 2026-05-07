@@ -12,7 +12,7 @@ Stdlib-only. Validates:
   5. enable_hooks.py --self-test passes.
   6. The full enable/disable round trip works in a /tmp scratch dir.
   7. No relative-path leakage: every command body that invokes RTK uses
-     ${CLAUDE_PLUGIN_ROOT}/../../src/teamkit.py (or ../../src/...).
+     ${CLAUDE_PLUGIN_ROOT}/src/teamkit.py (or ../../src/...).
 
 Exit 0 = all passed. Non-zero = at least one failure.
 """

@@ -8,7 +8,7 @@ If `$ARGUMENTS` is empty, ask the user which bundle to check (typical:
 `.agent-runs/<runId>/`). Otherwise run:
 
 ```
-python3 "${CLAUDE_PLUGIN_ROOT}/../../src/teamkit.py" adapter-check "$ARGUMENTS"
+python3 "${CLAUDE_PLUGIN_ROOT}/src/teamkit.py" adapter-check "$ARGUMENTS"
 ```
 
 Report the stdout. The output names the highest level the bundle reaches:

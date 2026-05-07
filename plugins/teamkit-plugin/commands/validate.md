@@ -6,7 +6,7 @@ allowed-tools: Bash(python3:*)
 Run:
 
 ```
-python3 "${CLAUDE_PLUGIN_ROOT}/../../src/teamkit.py" validate --target-dir .
+python3 "${CLAUDE_PLUGIN_ROOT}/src/teamkit.py" validate --target-dir .
 ```
 
 Report the stdout. Exit code 0 means all 9 checks pass. A non-zero exit means

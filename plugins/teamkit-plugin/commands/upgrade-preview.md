@@ -6,7 +6,7 @@ allowed-tools: Bash(python3:*)
 Run:
 
 ```
-python3 "${CLAUDE_PLUGIN_ROOT}/../../src/teamkit.py" upgrade --target-dir .
+python3 "${CLAUDE_PLUGIN_ROOT}/src/teamkit.py" upgrade --target-dir .
 ```
 
 Report the stdout. RTK's `upgrade` command is dry-run only in v0.1 — no

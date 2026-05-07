@@ -8,7 +8,7 @@ If `$ARGUMENTS` is empty, ask the user which bundle to score (typical:
 `.agent-runs/<runId>/`). Otherwise run:
 
 ```
-python3 "${CLAUDE_PLUGIN_ROOT}/../../src/teamkit.py" score-run "$ARGUMENTS"
+python3 "${CLAUDE_PLUGIN_ROOT}/src/teamkit.py" score-run "$ARGUMENTS"
 ```
 
 Report the stdout. The "Suggested status" line at the bottom is the

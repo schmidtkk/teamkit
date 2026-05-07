@@ -29,10 +29,11 @@ from pathlib import Path
 # ---------------------------------------------------------------------------
 
 ROOT = Path(__file__).parent.parent
-SCHEMA_PATH = ROOT / "src" / "schema" / "agent-frontmatter.json"
-VALIDATE_MODULE = ROOT / "src" / "validate.py"
+PLUGIN_ROOT = ROOT / "plugins" / "teamkit-plugin"
+SCHEMA_PATH = PLUGIN_ROOT / "src" / "schema" / "agent-frontmatter.json"
+VALIDATE_MODULE = PLUGIN_ROOT / "src" / "validate.py"
 FIXTURES = ROOT / "tests" / "fixtures"
-TEMPLATES = ROOT / "templates" / "default" / "agents"
+TEMPLATES = PLUGIN_ROOT / "templates" / "default" / "agents"
 
 import importlib.util
 import importlib.machinery

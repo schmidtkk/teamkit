@@ -6,7 +6,7 @@ allowed-tools: Bash(python3:*)
 Run:
 
 ```
-python3 "${CLAUDE_PLUGIN_ROOT}/../../src/teamkit.py" spawn-prompt --target-dir .
+python3 "${CLAUDE_PLUGIN_ROOT}/src/teamkit.py" spawn-prompt --target-dir .
 ```
 
 Print the entire stdout to the user, then tell them: "Copy the block above and

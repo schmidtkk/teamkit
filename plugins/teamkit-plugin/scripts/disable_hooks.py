@@ -58,7 +58,7 @@ def disable_hooks(target_dir: Path, force: bool, keep_registry: bool, rtk_root: 
             rtk_root / "templates" / "default" / "adapters" / "claude-code" / "settings.example.json"
         )
         baseline_registry = (
-            rtk_root / "tests" / "hook_fixtures" / "claude_hooks_valid" / "hooks.json"
+            rtk_root / "templates" / "default" / "adapters" / "claude-code" / "hooks.json"
         )
 
         # We can't compare settings exactly because enable_hooks.py rewrites paths and

@@ -28,8 +28,9 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
+PLUGIN_ROOT = ROOT / "plugins" / "teamkit-plugin"
 DEMO = ROOT / "demos" / "mock_claude_hook_run.py"
-TEAMKIT = ROOT / "src" / "teamkit.py"
+TEAMKIT = PLUGIN_ROOT / "src" / "teamkit.py"
 
 
 PASSED = 0

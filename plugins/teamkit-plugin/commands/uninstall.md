@@ -7,7 +7,7 @@ argument-hint: [--apply] [--yes] [--backup]
 Run:
 
 ```
-python3 "${CLAUDE_PLUGIN_ROOT}/../../src/teamkit.py" uninstall --target-dir . $ARGUMENTS
+python3 "${CLAUDE_PLUGIN_ROOT}/src/teamkit.py" uninstall --target-dir . $ARGUMENTS
 ```
 
 Report the stdout.

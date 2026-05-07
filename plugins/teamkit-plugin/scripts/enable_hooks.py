@@ -44,7 +44,7 @@ def _resolve_rtk_root(rtk_root: Path) -> Path:
     teamkit = rtk_root / "src" / "teamkit.py"
     enforcer = rtk_root / "src" / "hook_enforcer.py"
     settings = rtk_root / "templates" / "default" / "adapters" / "claude-code" / "settings.example.json"
-    registry = rtk_root / "tests" / "hook_fixtures" / "claude_hooks_valid" / "hooks.json"
+    registry = rtk_root / "templates" / "default" / "adapters" / "claude-code" / "hooks.json"
     missing = [str(p) for p in (teamkit, enforcer, settings, registry) if not p.exists()]
     if missing:
         raise SystemExit(
@@ -103,7 +103,7 @@ def enable_hooks(
         rtk_root / "templates" / "default" / "adapters" / "claude-code" / "settings.example.json"
     )
     settings_dst = target_dir / ".claude" / "settings.local.json"
-    registry_src = rtk_root / "tests" / "hook_fixtures" / "claude_hooks_valid" / "hooks.json"
+    registry_src = rtk_root / "templates" / "default" / "adapters" / "claude-code" / "hooks.json"
     registry_dst = target_dir / ".claude" / "teamkit" / "hooks.json"
 
     if settings_dst.exists() and not force:

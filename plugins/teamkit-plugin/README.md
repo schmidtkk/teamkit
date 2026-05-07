@@ -8,7 +8,7 @@ no Python invocation by hand.
 This plugin lives inside the RTK source repository so it can call into
 RTK's Python CLI directly via a relative path. The RTK CLI itself is
 unchanged — every slash command shells out to
-`python3 ${CLAUDE_PLUGIN_ROOT}/../../src/teamkit.py`.
+`python3 ${CLAUDE_PLUGIN_ROOT}/src/teamkit.py`.
 
 ## What you get
 
@@ -60,7 +60,7 @@ README.md                      this file
 
 ## How RTK is resolved
 
-Plugin commands invoke RTK at `${CLAUDE_PLUGIN_ROOT}/../../src/teamkit.py`,
+Plugin commands invoke RTK at `${CLAUDE_PLUGIN_ROOT}/src/teamkit.py`,
 which resolves to the parent RTK repo when the plugin is installed via
 its in-repo path or via a marketplace fetch of the whole repo. There is
 no submodule and no clone-on-first-run — RTK lives in this repo already.

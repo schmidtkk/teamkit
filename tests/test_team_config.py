@@ -21,10 +21,11 @@ from copy import deepcopy
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
-VALIDATOR = ROOT / "src" / "validate_team_config.py"
-TEAMKIT = ROOT / "src" / "teamkit.py"
-DEFAULT_CONFIG = ROOT / "templates" / "default" / "team.config.json"
-TEMPLATE_AGENTS = ROOT / "templates" / "default" / "agents"
+PLUGIN_ROOT = ROOT / "plugins" / "teamkit-plugin"
+VALIDATOR = PLUGIN_ROOT / "src" / "validate_team_config.py"
+TEAMKIT = PLUGIN_ROOT / "src" / "teamkit.py"
+DEFAULT_CONFIG = PLUGIN_ROOT / "templates" / "default" / "team.config.json"
+TEMPLATE_AGENTS = PLUGIN_ROOT / "templates" / "default" / "agents"
 
 
 _spec = importlib.util.spec_from_loader(

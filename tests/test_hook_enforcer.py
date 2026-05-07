@@ -20,8 +20,9 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
-ENFORCER = ROOT / "src" / "hook_enforcer.py"
-VALID_HOOKS = ROOT / "tests" / "hook_fixtures" / "claude_hooks_valid" / "hooks.json"
+PLUGIN_ROOT = ROOT / "plugins" / "teamkit-plugin"
+ENFORCER = PLUGIN_ROOT / "src" / "hook_enforcer.py"
+VALID_HOOKS = PLUGIN_ROOT / "templates" / "default" / "adapters" / "claude-code" / "hooks.json"
 INVALID_HOOKS = (
     ROOT
     / "tests"

@@ -22,9 +22,10 @@ from pathlib import Path
 # ---------------------------------------------------------------------------
 
 ROOT = Path(__file__).parent.parent
-CLI = ROOT / "src" / "teamkit.py"
-TEMPLATES_AGENTS = ROOT / "templates" / "default" / "agents"
-TEMPLATES_PROCESS = ROOT / "templates" / "default" / "process"
+PLUGIN_ROOT = ROOT / "plugins" / "teamkit-plugin"
+CLI = PLUGIN_ROOT / "src" / "teamkit.py"
+TEMPLATES_AGENTS = PLUGIN_ROOT / "templates" / "default" / "agents"
+TEMPLATES_PROCESS = PLUGIN_ROOT / "templates" / "default" / "process"
 
 # ---------------------------------------------------------------------------
 # Minimal test harness (same style as other test files)

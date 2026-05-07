@@ -6,7 +6,7 @@ allowed-tools: Bash(python3:*)
 Run:
 
 ```
-python3 "${CLAUDE_PLUGIN_ROOT}/../../src/teamkit.py" diff --target-dir .
+python3 "${CLAUDE_PLUGIN_ROOT}/src/teamkit.py" diff --target-dir .
 ```
 
 Report the stdout. The output classifies each managed file as:

@@ -24,7 +24,8 @@ from pathlib import Path
 # ---------------------------------------------------------------------------
 
 ROOT = Path(__file__).parent.parent
-VALIDATE_PROCESS = ROOT / "src" / "validate_process.py"
+PLUGIN_ROOT = ROOT / "plugins" / "teamkit-plugin"
+VALIDATE_PROCESS = PLUGIN_ROOT / "src" / "validate_process.py"
 FIXTURES = ROOT / "tests" / "process_fixtures"
 
 _spec = importlib.util.spec_from_loader(
@@ -93,7 +94,7 @@ section("Validator file existence")
 
 check("src/validate_process.py exists", VALIDATE_PROCESS.exists())
 check("src/schema/process-evidence.schema.json exists",
-      (ROOT / "src" / "schema" / "process-evidence.schema.json").exists())
+      (PLUGIN_ROOT / "src" / "schema" / "process-evidence.schema.json").exists())
 
 
 # ---------------------------------------------------------------------------

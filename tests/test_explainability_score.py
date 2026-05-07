@@ -20,7 +20,8 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
-SCORE = ROOT / "src" / "explainability_score.py"
+PLUGIN_ROOT = ROOT / "plugins" / "teamkit-plugin"
+SCORE = PLUGIN_ROOT / "src" / "explainability_score.py"
 FIXTURES = ROOT / "tests" / "run_bundle_fixtures"
 
 _spec = importlib.util.spec_from_loader(

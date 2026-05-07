@@ -16,9 +16,9 @@ It runs three steps in sequence, stopping on first failure:
 Run:
 
 ```
-python3 "${CLAUDE_PLUGIN_ROOT}/../../src/teamkit.py" init default --target-dir . \
-  && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/enable_hooks.py" --target-dir . --rtk-root "${CLAUDE_PLUGIN_ROOT}/../.." $ARGUMENTS \
-  && python3 "${CLAUDE_PLUGIN_ROOT}/../../src/teamkit.py" spawn-prompt --target-dir .
+python3 "${CLAUDE_PLUGIN_ROOT}/src/teamkit.py" init default --target-dir . \
+  && python3 "${CLAUDE_PLUGIN_ROOT}/scripts/enable_hooks.py" --target-dir . --rtk-root "${CLAUDE_PLUGIN_ROOT}" $ARGUMENTS \
+  && python3 "${CLAUDE_PLUGIN_ROOT}/src/teamkit.py" spawn-prompt --target-dir .
 ```
 
 Report the stdout. If any step fails, surface the failing step's stderr and

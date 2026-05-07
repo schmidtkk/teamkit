@@ -24,7 +24,8 @@ from pathlib import Path
 # ---------------------------------------------------------------------------
 
 ROOT = Path(__file__).parent.parent
-CLI = ROOT / "src" / "teamkit.py"
+PLUGIN_ROOT = ROOT / "plugins" / "teamkit-plugin"
+CLI = PLUGIN_ROOT / "src" / "teamkit.py"
 
 # ---------------------------------------------------------------------------
 # Minimal test harness (same style as other test files)

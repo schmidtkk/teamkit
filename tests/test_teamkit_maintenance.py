@@ -23,7 +23,8 @@ from pathlib import Path
 # ---------------------------------------------------------------------------
 
 ROOT = Path(__file__).parent.parent
-CLI = ROOT / "src" / "teamkit.py"
+PLUGIN_ROOT = ROOT / "plugins" / "teamkit-plugin"
+CLI = PLUGIN_ROOT / "src" / "teamkit.py"
 
 # ---------------------------------------------------------------------------
 # Minimal test harness (same style as other test files)
@@ -187,7 +188,7 @@ section("upgrade --dry-run — template changed since install")
 
 d = make_temp_dir()
 src_backup = None
-src_file = ROOT / "templates" / "default" / "agents" / "team-coordinator.md"
+src_file = PLUGIN_ROOT / "templates" / "default" / "agents" / "team-coordinator.md"
 backup_content = src_file.read_text(encoding="utf-8")
 try:
     init_dir(d)
