@@ -4,10 +4,13 @@ Enable Claude Code project hooks for an RTK target repo.
 
 This is the plugin's helper for `/teamkit:enable-hooks`. It mirrors the
 text-replacement rewriter at demos/claude_code_e2e_runner.sh:240-249 in
-the parent RTK repo, with three additions:
+the parent RTK repo, with four additions:
 
-  - refuses to overwrite an existing .claude/settings.local.json without
-    --force; with --force, writes a timestamped .bak.<ts> backup first;
+  - if .claude/settings.local.json already exists, MERGES: replaces only
+    the hooks block, preserves user permissions / env / other keys.
+    Always writes a timestamped .bak.<ts> backup first. --force is
+    required only when the existing file contains hooks that don't
+    look teamkit-managed (would otherwise be silently dropped);
   - if --run-id is not given, rewrites ${TEAMKIT_RUN_ID} to
     ${TEAMKIT_RUN_ID:-default} so an unset env var at hook-fire time
     falls through to the literal run id "default" instead of crashing
@@ -27,6 +30,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import json
 import re
 import shutil
 import sys
@@ -53,6 +57,35 @@ def _resolve_rtk_root(rtk_root: Path) -> Path:
             + "\n  missing: " + ", ".join(missing)
         )
     return rtk_root
+
+
+def _find_non_teamkit_hooks(hooks: dict) -> list[str]:
+    """Return names of hook entries that look user-managed (not RTK-installed).
+
+    A hook entry is considered teamkit-managed if every command inside it
+    references hook_enforcer.py or teamkit.py — those are the only scripts the
+    enable_hooks rewriter ever installs. Anything else is the user's own work
+    and we must not silently drop it during a merge.
+    """
+    suspicious = []
+    if not isinstance(hooks, dict):
+        return suspicious
+    for event_name, entries in hooks.items():
+        if not isinstance(entries, list):
+            continue
+        for idx, entry in enumerate(entries):
+            if not isinstance(entry, dict):
+                continue
+            inner_hooks = entry.get("hooks") or []
+            for h in inner_hooks:
+                cmd = (h or {}).get("command", "")
+                if not isinstance(cmd, str):
+                    continue
+                if "hook_enforcer.py" not in cmd and "teamkit.py" not in cmd:
+                    matcher = entry.get("matcher", f"#{idx}")
+                    suspicious.append(f"{event_name}/{matcher}")
+                    break
+    return suspicious
 
 
 def _rewrite_settings_text(text: str, rtk_root: Path, run_id: str | None) -> str:
@@ -106,27 +139,71 @@ def enable_hooks(
     registry_src = rtk_root / "templates" / "default" / "adapters" / "claude-code" / "hooks.json"
     registry_dst = target_dir / ".claude" / "teamkit" / "hooks.json"
 
-    if settings_dst.exists() and not force:
-        print(
-            f"ERROR  {settings_dst} already exists — refusing to overwrite without --force.\n"
-            "  Re-run with --force to back up the existing file as "
-            f"{settings_dst.name}.bak.<ts> and write the RTK settings on top.",
-            file=sys.stderr,
-        )
-        return 1
-
     settings_dst.parent.mkdir(parents=True, exist_ok=True)
     registry_dst.parent.mkdir(parents=True, exist_ok=True)
 
-    if settings_dst.exists() and force:
+    settings_text = settings_src.read_text(encoding="utf-8")
+    new_text = _rewrite_settings_text(settings_text, rtk_root, run_id)
+
+    # If a settings file already exists, merge: replace ONLY the hooks block,
+    # preserve user permissions / env vars / other top-level keys. Backup
+    # always, regardless of --force, since the merge is non-destructive for
+    # non-hook keys but still alters the file.
+    existing_present = settings_dst.exists()
+    if existing_present:
+        try:
+            existing = json.loads(settings_dst.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            print(
+                f"ERROR  existing {settings_dst} is invalid JSON: {exc}\n"
+                "  Resolve the JSON syntax error first, or pass --force to back it up "
+                "and write a fresh RTK settings file on top.",
+                file=sys.stderr,
+            )
+            if not force:
+                return 1
+            existing = None
+        if not isinstance(existing, dict):
+            existing = None
+
+        # Refuse to overwrite a settings file that has non-teamkit hooks
+        # without --force, since merging would silently drop them.
+        if existing is not None and not force:
+            existing_hooks = existing.get("hooks") or {}
+            non_teamkit = _find_non_teamkit_hooks(existing_hooks)
+            if non_teamkit:
+                print(
+                    f"ERROR  {settings_dst} contains hooks that are not teamkit-managed: "
+                    f"{', '.join(non_teamkit)}.\n"
+                    "  Merging would drop them. Resolve manually, or pass --force to "
+                    "back up the existing file and replace its hooks block.",
+                    file=sys.stderr,
+                )
+                return 1
+
+        # Always backup before writing the merged file.
         bak = settings_dst.with_suffix(settings_dst.suffix + ".bak." + _now_iso_compact())
         shutil.copy2(settings_dst, bak)
         print(f"backed up existing settings.local.json -> {bak}")
 
-    settings_text = settings_src.read_text(encoding="utf-8")
-    new_text = _rewrite_settings_text(settings_text, rtk_root, run_id)
-    settings_dst.write_text(new_text, encoding="utf-8")
-    print(f"wrote {settings_dst}")
+    new_settings = json.loads(new_text)
+    if existing_present and existing is not None:
+        # Merge: keep all of existing's keys, swap hooks for the rewritten block,
+        # and copy template meta-keys (those starting with "_") that the user
+        # has not already set. Permissions, env, user comments survive.
+        merged = dict(existing)
+        merged["hooks"] = new_settings["hooks"]
+        for k, v in new_settings.items():
+            if k.startswith("_") and k not in merged:
+                merged[k] = v
+        out_text = json.dumps(merged, indent=2, ensure_ascii=False) + "\n"
+        settings_dst.write_text(out_text, encoding="utf-8")
+        print(f"merged hooks into {settings_dst} (preserved {len(existing) - 1 if 'hooks' in existing else len(existing)} other top-level key(s))")
+    else:
+        # No existing file (or unrecoverable) — write the rewritten template verbatim
+        # so leading meta-comments and original formatting are preserved.
+        settings_dst.write_text(new_text, encoding="utf-8")
+        print(f"wrote {settings_dst}")
 
     shutil.copy2(registry_src, registry_dst)
     print(f"wrote {registry_dst}")
@@ -238,7 +315,13 @@ def main(argv: "list[str] | None" = None) -> int:
     )
     p.add_argument(
         "--force", action="store_true",
-        help="Overwrite an existing .claude/settings.local.json (creates a .bak.<ts> backup first).",
+        help=(
+            "Required only when an existing .claude/settings.local.json contains "
+            "hooks that don't look teamkit-managed (the merge would silently drop "
+            "them). The default merge path (replace only the hooks block, preserve "
+            "permissions / env / user keys) does not need --force. A timestamped "
+            ".bak.<ts> backup is always written before any change."
+        ),
     )
     p.add_argument(
         "--self-test", action="store_true",
