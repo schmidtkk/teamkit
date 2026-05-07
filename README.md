@@ -106,6 +106,11 @@ This writes seven files into your repo:
 
 Commit these files — they are your team contract. If `init` reports a conflict, pass `--force` to overwrite, or use `--dry-run` to preview first.
 
+> **Restart Claude Code before spawning the team.** Project-local agents in
+> `.claude/agents/` are loaded once at session start. Agents installed by
+> `/teamkit:init` during a running session are not discoverable via
+> `Agent('team-*')` until you exit and reopen Claude in the repo.
+
 ### 2. Validate
 
 ```bash
