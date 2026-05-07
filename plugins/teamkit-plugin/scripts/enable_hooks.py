@@ -8,9 +8,10 @@ the parent RTK repo, with three additions:
 
   - refuses to overwrite an existing .claude/settings.local.json without
     --force; with --force, writes a timestamped .bak.<ts> backup first;
-  - if --run-id is not given, leaves the ${TEAMKIT_RUN_ID} placeholder
-    in place for shell-expansion at hook-fire time (matches the live
-    settings.example.json contract);
+  - if --run-id is not given, rewrites ${TEAMKIT_RUN_ID} to
+    ${TEAMKIT_RUN_ID:-default} so an unset env var at hook-fire time
+    falls through to the literal run id "default" instead of crashing
+    hook_enforcer.py with an empty --run-id arg;
   - --self-test runs the three replacements against the bundled
     settings.example.json fixture and asserts the expected mutations.
 
@@ -55,7 +56,15 @@ def _resolve_rtk_root(rtk_root: Path) -> Path:
 
 
 def _rewrite_settings_text(text: str, rtk_root: Path, run_id: str | None) -> str:
-    """Apply the three text replacements. Preserves all formatting incl. && chains."""
+    """Apply the three text replacements. Preserves all formatting incl. && chains.
+
+    Run-id substitution rules:
+      - If run_id is given, replace ${TEAMKIT_RUN_ID} with the literal value.
+      - Otherwise rewrite ${TEAMKIT_RUN_ID} as ${TEAMKIT_RUN_ID:-default} so
+        the hook's shell expands an unset env var to the literal "default"
+        instead of an empty string. (An empty --run-id arg crashes
+        hook_enforcer.py with `argument --run-id: expected one argument`.)
+    """
     text = text.replace(
         "python3 src/hook_enforcer.py",
         f"python3 {rtk_root}/src/hook_enforcer.py",
@@ -66,6 +75,8 @@ def _rewrite_settings_text(text: str, rtk_root: Path, run_id: str | None) -> str
     )
     if run_id is not None:
         text = text.replace("${TEAMKIT_RUN_ID}", run_id)
+    else:
+        text = text.replace("${TEAMKIT_RUN_ID}", "${TEAMKIT_RUN_ID:-default}")
     return text
 
 
@@ -122,8 +133,9 @@ def enable_hooks(
 
     if run_id is None:
         print(
-            "note: ${TEAMKIT_RUN_ID} left in place for shell-expansion. Set the env var "
-            "before invoking claude, or re-run with --run-id <id> to bake it in."
+            "note: hook commands use ${TEAMKIT_RUN_ID:-default} so an unset env var "
+            "falls through to the literal run id 'default'. Set TEAMKIT_RUN_ID before "
+            "invoking claude to override, or re-run with --run-id <id> to bake a value in."
         )
     else:
         print(f"note: run id {run_id!r} substituted into all hook commands.")
@@ -160,8 +172,23 @@ def self_test(rtk_root: Path) -> int:
         failures.append("with --run-id: relative teamkit.py path leaked through")
 
     rewritten_no_id = _rewrite_settings_text(raw, rtk_root, None)
-    if "${TEAMKIT_RUN_ID}" not in rewritten_no_id:
-        failures.append("without --run-id: ${TEAMKIT_RUN_ID} should have been preserved")
+    fallback_count = rewritten_no_id.count("${TEAMKIT_RUN_ID:-default}")
+    if fallback_count == 0:
+        failures.append(
+            "without --run-id: ${TEAMKIT_RUN_ID:-default} fallback expansion missing"
+        )
+    # Bare ${TEAMKIT_RUN_ID} (no fallback) must not survive the rewrite — it would
+    # crash the hook with an empty --run-id arg if the env var is unset. Count
+    # excluding the wrapped form: every literal "${TEAMKIT_RUN_ID}" occurrence in
+    # the rewritten text must be inside a "${TEAMKIT_RUN_ID:-default}" wrapper.
+    bare_total = rewritten_no_id.count("${TEAMKIT_RUN_ID}")
+    if bare_total != 0:
+        # ${TEAMKIT_RUN_ID:-default} does not contain ${TEAMKIT_RUN_ID} as a substring
+        # (the closing brace differs), so any bare match is a real leak.
+        failures.append(
+            f"without --run-id: {bare_total} bare ${{TEAMKIT_RUN_ID}} reference(s) "
+            "leaked through unwrapped — every reference must be the :-default form"
+        )
     if f"python3 {rtk_root}/src/hook_enforcer.py" not in rewritten_no_id:
         failures.append("without --run-id: hook_enforcer.py path was not rewritten")
 
@@ -205,7 +232,8 @@ def main(argv: "list[str] | None" = None) -> int:
         "--run-id",
         help=(
             "If given, bake this run id into every hook command. If omitted, "
-            "leave ${TEAMKIT_RUN_ID} in place for shell-expansion at hook-fire time."
+            "rewrite ${TEAMKIT_RUN_ID} to ${TEAMKIT_RUN_ID:-default} so an unset "
+            "env var at hook-fire time falls through to the literal run id 'default'."
         ),
     )
     p.add_argument(

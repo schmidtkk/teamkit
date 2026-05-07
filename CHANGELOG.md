@@ -6,6 +6,19 @@ All notable changes to Repo Team Kit are documented here.
 
 ### Fixed
 
+- **Stop hook crashes when `TEAMKIT_RUN_ID` env var is unset** —
+  `enable_hooks.py` previously left a bare `${TEAMKIT_RUN_ID}` placeholder
+  in every hook command when invoked without `--run-id`. If the user
+  launched Claude Code without exporting `TEAMKIT_RUN_ID`, the shell
+  expanded the placeholder to an empty string, and `hook_enforcer.py`
+  exited with `argument --run-id: expected one argument`, taking the
+  whole Stop-hook chain (validate-run / score-run / adapter-check) down
+  with it. The rewriter now emits `${TEAMKIT_RUN_ID:-default}` instead,
+  so an unset or empty env var falls through to the literal run id
+  `default` and the hook chain completes. Setting `TEAMKIT_RUN_ID`
+  before launch still overrides; `--run-id` still bakes a literal
+  value. Self-test and install output updated to match.
+
 - **Issue #1: `team-*` subagents not loaded by Claude Code** — RTK-installed
   `.claude/agents/team-*.md` files are now actually loaded by Claude Code's
   project-local subagent loader. The previous frontmatter shape (YAML list
